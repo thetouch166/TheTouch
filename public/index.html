@@ -1513,7 +1513,8 @@ function pageOccasion(id){const l=TT.occasions(),o=l.find(x=>x.id===id);if(!o){g
 /* ---------- contact: every way to reach the boutique + a message form (saved with the enquiries the admin already lists) ---------- */
 function pageContact(){
   const tel=String(S.phone||'').replace(/[^\d+]/g,''),map=S.mapUrl||('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('The Touch Chocolates '+(S.address||'Abu Dhabi')));
-  const row=(k,v,href)=>!v?'':href?`<a href="${U.esc(href)}"${/^https?:/.test(href)?' target="_blank" rel="noopener"':''}><small>${k}</small><b>${U.esc(v)}</b></a>`:`<div><small>${k}</small><b>${U.esc(v)}</b></div>`;
+  const brk=v=>U.esc(v).replace('@','@<wbr>');   // a long email breaks after the @ on a phone, not in the middle of a word
+  const row=(k,v,href)=>!v?'':href?`<a href="${U.esc(href)}"${/^https?:/.test(href)?' target="_blank" rel="noopener"':''}><small>${k}</small><b>${brk(v)}</b></a>`:`<div><small>${k}</small><b>${brk(v)}</b></div>`;
   app.innerHTML=`<div class="phead"><h1 class="h2">Contact us</h1><p>Orders, gifts for a company, an event, or a question about a chocolate. We answer every message ourselves.</p></div>
   <div class="wrap"><div class="ctc">
     <div class="info fade"><h2>Visit, call or message the boutique</h2><p>WhatsApp is the fastest way to reach us. For companies we prepare a written quotation.</p>

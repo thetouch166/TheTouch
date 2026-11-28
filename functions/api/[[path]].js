@@ -337,7 +337,7 @@ export async function onRequest(ctx) {
         const d = r0.rows.length ? JSON.parse(r0.rows[0][0]) : { no: 'W000000-SAMPLE', items: [{ name: 'Assorted Signature Box', unit: 'pc', price: 315, qty: 1 }], subtotal: 315, delivery: 0, total: 315, vat: 15, fulfil: 'pickup', date: '', payment: { method: 'cod', paid: false }, customer: { name: 'Sample Client' } };
         return json(await send(env, { to: [to], subject: `Your order ${d.no} — The Touch (sample)`, reply_to: okEmail(s.email) ? s.email : undefined, html: customerMail(d, s, siteOf(env, url)) }));
       }
-      return json(await sendShop(env, { to: [env.SHOP_EMAIL], subject: 'Test email from The Touch admin', html: frame(`<div style="font-family:Georgia,serif;font-size:22px;margin-bottom:10px">It works</div><p style="font-size:14px;line-height:1.7;margin:0;color:#5a4a3f">This inbox receives an email for every new website order and event enquiry. Sent by ${H(staff)}.</p>`, {}) }));
+      return json(await sendShop(env, { to: [env.SHOP_EMAIL], subject: 'Test email from The Touch admin', html: frame(`<div style="font-family:Georgia,serif;font-size:22px;margin-bottom:10px">It works</div><p style="font-size:14px;line-height:1.7;margin:0;color:#5a4a3f">This inbox receives an email for every new website order and event enquiry.</p>`, {}) }));
     }
 
     if (a === 'sync' && M === 'GET') {   // admin: everything that changed since a moment
