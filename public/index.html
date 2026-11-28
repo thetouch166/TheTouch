@@ -581,6 +581,42 @@ body.sbar-on .toast{bottom:96px}
 .cotrust li{display:grid;grid-template-columns:22px 1fr;gap:12px;align-items:center;font-size:12.5px;color:#e2d2bc;line-height:1.5}
 .cotrust svg{width:20px;height:20px;stroke:#d9b77e;fill:none;stroke-width:1.3}
 @media(max-width:980px){.sum{position:static;order:-1}.cohead ol{display:none}.co .seg{grid-template-columns:1fr}.co .radio .marks{display:none}}
+/* ---------- checkout flow: day buttons instead of a date box, the gift message behind a switch, and on a phone a summary that
+   folds away with the total and the order button always in reach ---------- */
+.sumtog,.copay{display:none}
+.days{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;scroll-snap-type:x proximity}
+.days::-webkit-scrollbar{display:none}
+.days button{flex:0 0 auto;min-width:68px;height:64px;padding:0 12px;border:1px solid var(--line);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;scroll-snap-align:start;transition:border-color .2s,background .2s,color .2s}
+.days button small{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.days button b{font-family:var(--serif);font-size:22px;font-weight:500;line-height:1}
+.days button.on{border-color:var(--bur);background:var(--bur);color:#fff}.days button.on small{color:#e9cf9a}
+.days button.oth b{font-family:var(--sans);font-size:12.5px;font-weight:500;white-space:nowrap}
+.dwrap{position:relative}.co form,.co aside,.co .f>*{min-width:0}.days{max-width:100%}   /* the row of days scrolls inside its own width, it never widens the page */
+.fld input.dateraw{position:absolute;left:0;bottom:0;width:1px;height:1px;min-height:0;opacity:0;pointer-events:none;border:0;padding:0}
+.fld input.dateraw.show{position:static;width:100%;height:52px;opacity:1;pointer-events:auto;margin-top:10px;border:1px solid var(--line);padding:0 14px}
+.gifttog{display:flex;align-items:center;gap:14px;width:100%;text-align:start;padding:16px 18px;border:1px solid var(--line);background:#fff;margin-top:36px;transition:border-color .2s}
+.gifttog svg{width:24px;height:24px;stroke:var(--gold);fill:none;stroke-width:1.2;flex:none}
+.gifttog span{flex:1;min-width:0}.gifttog b{display:block;font-weight:500;font-size:14.5px}.gifttog small{display:block;font-size:12.5px;color:var(--mute);margin-top:3px;line-height:1.45}
+.gifttog i{width:46px;height:26px;border-radius:13px;background:#d9cfc2;position:relative;flex:none;transition:background .25s}
+.gifttog i:after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .25s var(--ease)}
+.gifttog[aria-expanded=true]{border-color:var(--bur)}.gifttog[aria-expanded=true] i{background:var(--bur)}.gifttog[aria-expanded=true] i:after{transform:translateX(20px)}
+#giftBox{margin-top:14px}
+@media(max-width:900px){
+ .sum{padding:0;box-shadow:0 14px 34px rgba(64,5,14,.16)}
+ .sumtog{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;color:#f8ead2;text-align:start}
+ .sumtog span{font-size:13.5px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+ .sumtog span:after{content:'';width:8px;height:8px;border-right:1.5px solid #d9b77e;border-bottom:1.5px solid #d9b77e;transform:rotate(45deg) translate(-2px,-2px);transition:transform .25s}
+ .sum.open .sumtog span:after{transform:rotate(-135deg) translate(-2px,-2px)}
+ .sumtog small{color:#d9b77e;font-size:12px}.sumtog b{font-family:var(--serif);font-size:22px;font-weight:500;white-space:nowrap}
+ .sum:not(.open) .sumbody{display:none}.sumbody{padding:2px 18px 22px;border-top:1px solid rgba(255,255,255,.12)}
+ .sumbody h4{margin:14px 0 6px;justify-content:flex-end}.sumbody h4 span{display:none}
+ .co{padding-bottom:124px;gap:22px}.cohead p{display:none}
+ .copay{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:70;align-items:center;justify-content:space-between;gap:14px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#fffaf3;border-top:1px solid var(--line);box-shadow:0 -10px 30px rgba(64,5,14,.1);transition:transform .3s var(--ease)}
+ .copay.off{transform:translateY(115%)}
+ .copay small{display:block;font-size:11px;color:var(--mute);letter-spacing:.06em}.copay b{font-family:var(--serif);font-size:23px;font-weight:500;color:var(--bur);line-height:1.15;white-space:nowrap}
+ .copay .btn{height:52px;padding:0 18px;flex:1;max-width:240px;letter-spacing:.14em}
+ body:has(#cof) .wa{display:none}
+}
 
 /* ---------- small craft fixes across the site ---------- */
 :focus-visible{outline:2px solid var(--gold);outline-offset:3px}
@@ -1178,29 +1214,44 @@ function pageCheckout(){syncCart();
       </div>
       <div class="pickup-note hidden" id="pnote">${icon.gift}<div><b style="font-weight:500">Collect from our boutique</b><br>${U.esc(S.address)} · We'll message you on WhatsApp when your order is ready.</div></div>
       <div class="f" style="margin-top:14px">
-        <div class="fld"><label id="dl">Delivery date *</label><input type="date" name="date" min="${iso(minDay)}" value="${iso(minDay)}"><div class="hint">Please choose a date</div></div>
-        <div class="fld"><label>Preferred time</label><div class="slots" id="slots">${slots.map(s=>`<button type="button" data-s="${s}">${s}</button>`).join('')}</div></div>
+        <div class="fld full dwrap"><label id="dl">Delivery date *</label><div class="days" id="days"></div><input type="date" name="date" class="dateraw" tabindex="-1" min="${iso(minDay)}" value="${iso(minDay)}"><div class="hint">Please choose a date</div></div>
+        <div class="fld full"><label>Preferred time</label><div class="slots" id="slots">${slots.map(s=>`<button type="button" data-s="${s}">${s}</button>`).join('')}</div></div>
       </div>
-      <h3><i>3</i>Gift message <span style="font-family:var(--sans);font-size:11px;color:var(--mute);letter-spacing:.1em">(optional)</span></h3>
-      <div class="f"><div class="fld"><label>Recipient name</label><input name="giftTo"></div><div class="fld"><label>Recipient mobile</label><input name="giftPhone" type="tel"></div>
-      <div class="fld full"><label>Your message (printed on our card)</label><textarea name="giftMsg" maxlength="300"></textarea></div>
-      <div class="fld full"><label>Order notes</label><input name="notes" placeholder="Ribbon colour, allergies, delivery instructions…"></div></div>
-      <h3><i>4</i>Payment</h3>
+      <button type="button" class="gifttog" id="giftTog" aria-expanded="false" aria-controls="giftBox">${icon.gift}<span><b>Send it as a gift</b><small>Add who receives it and a message for our card</small></span><i aria-hidden="true"></i></button>
+      <div class="f hidden" id="giftBox"><div class="fld"><label>Recipient name</label><input name="giftTo"></div><div class="fld"><label>Recipient mobile</label><input name="giftPhone" type="tel" inputmode="tel"></div>
+      <div class="fld full"><label>Your message (printed on our card)</label><textarea name="giftMsg" maxlength="300"></textarea></div></div>
+      <div class="f" style="margin-top:14px"><div class="fld full"><label>Order notes (optional)</label><input name="notes" placeholder="Ribbon colour, allergies, delivery instructions…"></div></div>
+      <h3><i>3</i>Payment</h3>
       <div class="radio" id="pay">${pays.map((k,i)=>`<label class="${i?'':'on'}"><input type="radio" name="pay" value="${k}" ${i?'':'checked'}><div><b style="font-weight:500" data-l="${k}">${TT.payLabel(k)}</b><small data-k="${k}">${PAYDESC.delivery[k]||''}</small></div>${k==='card_online'?'<span class="marks" aria-hidden="true"><span>VISA</span><span>Mastercard</span></span>':''}</label>`).join('')}</div>
       <button class="btn btn-dark btn-block" style="margin-top:28px;height:58px" id="place">${placeLabel()}</button>
       <p style="font-size:11.5px;color:var(--mute);text-align:center;margin-top:12px">Our concierge will confirm your order on WhatsApp.</p>
     </form>
-    <aside class="sum"><h4>Order summary <a href="/shop/all" onclick="event.preventDefault();openDrawer('cart')">Edit bag</a></h4><div id="sumItems"></div><div id="sumTot"></div>
+    <aside class="sum" id="sum"><button type="button" class="sumtog" id="sumTog" aria-expanded="false" aria-controls="sumBody"><span>Order summary<small id="sumCount"></small></span><b id="sumMini"></b></button>
+     <div class="sumbody" id="sumBody"><h4><span>Order summary</span> <a href="/shop/all" onclick="event.preventDefault();openDrawer('cart')">Edit bag</a></h4><div id="sumItems"></div><div id="sumTot"></div>
       <ul class="cotrust"><li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="1.5"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>Card details go straight to Stripe. We never see or store them.</li>
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>Hand-packed and delivered chilled across the Emirates.</li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 00-7.8 13.5L3 21l4.6-1.2A9 9 0 1012 3z"/></svg>We confirm your order with you on WhatsApp.</li></ul></aside>
-  </div></div>`;
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 00-7.8 13.5L3 21l4.6-1.2A9 9 0 1012 3z"/></svg>We confirm your order with you on WhatsApp.</li></ul></div></aside>
+  </div>
+  <div class="copay" id="copay"><div><small>Total</small><b id="cpTot"></b></div><button type="button" class="btn btn-dark" id="place2">${placeLabel()}</button></div></div>`;
   const f=$('#cof');
   const tot=()=>{const sub=Cart.subtotal();const del=mode==='pickup'?0:TT.deliveryFee(f.emirate.value,sub);const t=U.r2(sub+del);return{sub,del,t,vat:U.vatPart(t,S.vatRate)}};
   const draw=()=>{const x=tot();
     $('#sumItems').innerHTML=Cart.items.map(i=>`<div class="li"><img src="${U.esc(i.img)}" alt=""><div>${U.esc(i.name)}${i.box?'<small>'+U.esc(boxShort(i))+'</small>':''}<small>${i.unit==='kg'?U.qtyLabel(i)+' × ':'× '}${i.qty}</small></div><div>${money(U.lineTotal(i))}</div></div>`).join('');
-    $('#sumTot').innerHTML=`<div class="r"><span>Subtotal</span><span>${money(x.sub)}</span></div><div class="r"><span>${mode==='pickup'?'Boutique pick-up':'Delivery'}</span><span>${x.del?money(x.del):'Complimentary'}</span></div><div class="r t"><span>Total</span><span>${money(x.t)}</span></div><div class="r v"><span>Includes VAT (${S.vatRate}%)</span><span>${money(x.vat)}</span></div>`};
+    $('#sumTot').innerHTML=`<div class="r"><span>Subtotal</span><span>${money(x.sub)}</span></div><div class="r"><span>${mode==='pickup'?'Boutique pick-up':'Delivery'}</span><span>${x.del?money(x.del):'Complimentary'}</span></div><div class="r t"><span>Total</span><span>${money(x.t)}</span></div><div class="r v"><span>Includes VAT (${S.vatRate}%)</span><span>${money(x.vat)}</span></div>`;
+    const n=Cart.count();$('#sumMini').textContent=money(x.t);$('#cpTot').textContent=money(x.t);$('#sumCount').textContent=n+(n===1?' item':' items')};
   draw();
+  // phone: the summary folds, the total and the button stay at the bottom until the real button is on screen
+  $('#sumTog').onclick=()=>{const o=$('#sum').classList.toggle('open');$('#sumTog').setAttribute('aria-expanded',o)};
+  $('#place2').onclick=()=>{if(f.requestSubmit)f.requestSubmit();else $('#place').click()};
+  if('IntersectionObserver' in window)new IntersectionObserver(es=>{const cp=$('#copay');if(cp)cp.classList.toggle('off',es[0].isIntersecting)},{threshold:.5}).observe($('#place'));
+  $('#giftTog').onclick=()=>{const b=$('#giftTog'),o=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',o);$('#giftBox').classList.toggle('hidden',!o);if(o)f.giftTo.focus()};
+  // the day: the next five days as buttons, any later day through "Other" (the browser's own calendar)
+  {const lab=d=>{const t=iso(d);return t===iso(today)?'Today':t===iso(new Date(+today+864e5))?'Tomorrow':d.toLocaleDateString('en-GB',{weekday:'short'})};
+   $('#days').innerHTML=Array.from({length:5},(_,i)=>new Date(+minDay+i*864e5)).map(d=>`<button type="button" data-d="${iso(d)}"><small>${lab(d)}</small><b>${d.getDate()}</b></button>`).join('')+'<button type="button" class="oth" data-d=""><small>Other</small><b>Pick a date</b></button>';
+   const paintDays=()=>{let hit=false;$('#days').querySelectorAll('button').forEach(b=>{const on=!!b.dataset.d&&b.dataset.d===f.date.value;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);if(on)hit=true});
+     const o=$('#days .oth'),far=!hit&&!!f.date.value;o.classList.toggle('on',far);o.querySelector('b').textContent=far?new Date(f.date.value+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'Pick a date'};
+   $('#days').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(!b.dataset.d){try{f.date.showPicker()}catch(er){f.date.classList.add('show');f.date.focus()}return}f.date.value=b.dataset.d;f.date.dispatchEvent(new Event('change',{bubbles:true}))};
+   f.date.addEventListener('change',paintDays);paintDays()}
   f.emirate.onchange=draw;
   $('#mode').onclick=e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;$('#mode').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#addr').classList.toggle('hidden',mode==='pickup');$('#pnote').classList.toggle('hidden',mode!=='pickup');$('#pay').querySelectorAll('small[data-k]').forEach(x=>x.textContent=PAYDESC[mode][x.dataset.k]||'');$('#pay').querySelectorAll('b[data-l]').forEach(x=>x.textContent=payName(x.dataset.l,mode));$('#dl').textContent=mode==='pickup'?'Pick-up date *':'Delivery date *';draw()};
   const slotAvail=()=>{const dn=dxbNow();const today=f.date.value===iso(dn);const h=dn.getHours();
@@ -1208,13 +1259,13 @@ function pageCheckout(){syncCart();
   slotAvail();f.date.addEventListener('change',slotAvail);
   f.addEventListener('input',e=>{const fl=e.target.closest('.fld.err');if(fl&&e.target.value.trim())fl.classList.remove('err')});
   $('#slots').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;slot=b.dataset.s;$('#slots').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};
-  $('#pay').onchange=e=>{pay=e.target.value;$('#place').textContent=placeLabel();$('#pay').querySelectorAll('label').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked))};
+  $('#pay').onchange=e=>{pay=e.target.value;$('#place').textContent=placeLabel();$('#place2').textContent=placeLabel();$('#pay').querySelectorAll('label').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked))};
   f.onsubmit=async e=>{e.preventDefault();
     {const over=[];const m={};Cart.items.forEach(x=>{if(x.box){x.box.forEach(b=>{m[b.pid]=(m[b.pid]||0)+(b.g||0)/1000*x.qty});return}m[x.pid]=(m[x.pid]||0)+(x.unit==='kg'?x.grams/1000:1)*x.qty});Object.keys(m).forEach(id=>{const p=byId(id);if(p&&p.stock!=null&&m[id]>p.stock+1e-9)over.push(p.name+' (only '+(p.unit==='kg'?U.r2(p.stock)+' kg':p.stock+' pcs')+' available)')});if(over.length){toast('Please reduce: '+U.esc(over.join(', ')));return}}
     const need=['name','phone'].concat(mode==='delivery'?['area','address']:[]).concat(['date']);let bad=false;
     need.forEach(n=>{const el=f[n];const er=!el.value.trim()||(n==='phone'&&!/^\+?[\d\s()-]{9,16}$/.test(el.value.trim()))||(n==='date'&&el.value<el.min);el.closest('.fld').classList.toggle('err',er);if(er)bad=true});
     if(bad){toast('Please complete the highlighted fields');f.querySelector('.err input,.err select').focus();return}
-    const btn=$('#place');btn.disabled=true;btn.textContent='Placing your order…';
+    const btn=$('#place');btn.disabled=true;btn.textContent='Placing your order…';$('#place2').disabled=true;
     const x=tot();
     const order={id:U.uid('o_'),no:U.orderNo('W'),channel:'web',status:'new',created:Date.now(),
       customer:{name:f.name.value.trim(),phone:f.phone.value.trim(),email:f.email.value.trim()},

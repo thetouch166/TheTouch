@@ -84,7 +84,7 @@ try:
         a.screenshot(path=out + '/myo-admin-order.png')
         s0 = {pid: a.evaluate("prod('%s').stock" % pid) for pid in used}
         a.evaluate("document.querySelectorAll('#modalRoot [data-close]').forEach(b=>b.click())"); a.wait_for_timeout(300)
-        a.evaluate("void setStatus(ORDERS.find(o=>o.id==='%s'),'confirmed')" % o['id']); a.wait_for_timeout(3000)
+        a.evaluate("void setStatus(ORDERS.find(o=>o.id==='%s'),'confirmed')" % o['id']); a.wait_for_function("ORDERS.find(o=>o.id==='%s').stockApplied===true" % o['id'], timeout=30000); a.wait_for_timeout(1500)
         s1 = {pid: a.evaluate("prod('%s').stock" % pid) for pid in used}
         check('confirming the order takes each chocolate out of stock by its lines', all(abs((s0[p] - s1[p]) - round(used[p] * per_line / 1000, 2)) < 0.011 for p in used), json.dumps({p: round(s0[p] - s1[p], 3) for p in used}))
         a.evaluate("void setStatus(ORDERS.find(o=>o.id==='%s'),'cancelled')" % o['id']); a.click("#modalRoot button:has-text('Cancel order')", timeout=8000); a.wait_for_timeout(3000)

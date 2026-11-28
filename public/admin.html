@@ -366,6 +366,13 @@ table.t tr:hover td{background:var(--soft2)}
 .keys button{height:58px;border-radius:12px;background:var(--bg);font-size:22px;font-weight:600}
 .keys button:active{background:var(--press)}
 .bigval{font-size:38px;font-weight:700;text-align:center;padding:10px 0 14px;color:var(--hd)}
+.wbox{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:12px 0 14px}.wf,.wf b{min-width:0}
+.wf{display:block;cursor:text}.wf>span{display:block;font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-bottom:5px}
+.wf b{display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;height:64px;background:var(--card)}
+.wf b:focus-within{border-color:var(--acc)}
+.wf input{flex:1;min-width:0;width:100%;border:0;outline:0;background:none;font:inherit;font-size:30px;font-weight:700;color:var(--hd);text-align:end;padding:0}
+.wf i{font-style:normal;font-size:15px;font-weight:600;color:var(--mute)}
+.pm .wbox+.quick{grid-template-columns:repeat(3,1fr)}
 .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
 .quick button{height:46px;border-radius:11px;border:1.5px solid var(--line);font-weight:600}
 .quick button.on{border-color:var(--acc);background:var(--acc);color:var(--on-acc)}
@@ -486,6 +493,10 @@ table.t tr:hover td{background:var(--soft2)}
 .rcpt hr{border:0;border-top:1px dashed #000;margin:6px 0}
 .rcpt .row{display:flex;justify-content:space-between;gap:6px}
 .rcpt .b{font-weight:700}.rcpt .big{font-size:15px;font-weight:700}
+.tkt .tno{font-size:24px;font-weight:700;margin:4px 0 2px;letter-spacing:.02em}.tkt .tbig{font-size:15px;font-weight:700}
+.tkt .tit{display:flex;gap:8px;margin:5px 0;font-size:13px}.tkt .tq{min-width:54px;font-weight:700}
+.tkt .tbox{margin:2px 0 6px 64px;padding:0;font-size:12px}.tkt .tmsg{font-size:13px;margin-top:3px;white-space:pre-wrap}
+.prsteps{margin:14px 0 0 18px;line-height:1.7}.prsteps li{margin-top:4px}
 .rprev{background:var(--soft);padding:16px;border-radius:12px;display:flex;justify-content:center;max-height:46vh;overflow:auto}
 .rprev .rcpt{background:#fff;padding:12px;box-shadow:0 4px 16px rgba(0,0,0,.08)}
 /* clients */
@@ -710,7 +721,7 @@ const AR={
  '⚠ The total of this website order does not match its items. Check prices before confirming.':'⚠ إجمالي هذا الطلب لا يطابق منتجاته. تحقق من الأسعار قبل التأكيد.',
  // new-order alert + payment link
  'New-order alert':'تنبيه الطلب الجديد','Sound':'الصوت','On':'تشغيل','Off':'إيقاف','Tone':'النغمة','Chime':'رنين','Bell':'جرس','Ring':'هاتف','Volume':'مستوى الصوت','Repeat until the order is opened':'التكرار حتى فتح الطلب','Order pop-up':'نافذة الطلب','Try it':'تجربة',
- 'Test order alert':'تجربة تنبيه الطلب','A new website order rings and opens a pop-up with its details. Keep this page open: it also works while you are on another tab.':'عند وصول طلب جديد من الموقع يرنّ الجهاز وتظهر نافذة بتفاصيله. أبقِ هذه الصفحة مفتوحة: يعمل التنبيه أيضاً وأنت في تبويب آخر.',
+ 'Test order alert':'تجربة تنبيه الطلب','Automatic printing':'الطباعة التلقائية','POS sale: print the receipt':'بيع نقطة البيع: طباعة الإيصال','New website order: print':'طلب جديد من الموقع: طباعة','For a website order':'لطلب الموقع','Ticket + invoice':'بطاقة التجهيز + الفاتورة','Packing ticket':'بطاقة التجهيز','Invoice':'الفاتورة','Test print':'تجربة الطباعة','Download the shortcut':'تنزيل الاختصار','Automatic printing on ✓':'تم تشغيل الطباعة التلقائية ✓','Automatic printing off':'تم إيقاف الطباعة التلقائية','A new website order rings and opens a pop-up with its details. Keep this page open: it also works while you are on another tab.':'عند وصول طلب جديد من الموقع يرنّ الجهاز وتظهر نافذة بتفاصيله. أبقِ هذه الصفحة مفتوحة: يعمل التنبيه أيضاً وأنت في تبويب آخر.',
  'Desktop notifications are on.':'إشعارات سطح المكتب مفعّلة.','Desktop notifications are blocked in this browser.':'إشعارات سطح المكتب محظورة في هذا المتصفح.','Allow desktop notifications':'السماح بإشعارات سطح المكتب',
  'New online order':'طلب جديد من الموقع','Test: new online order':'تجربة: طلب جديد من الموقع','Open order':'فتح الطلب','Confirm order →':'تأكيد الطلب ←','Close':'إغلاق','Website':'الموقع','This is only a test — nothing was ordered.':'هذه تجربة فقط — لم يُطلب شيء.',
  'Sound and pop-up are both off: a new order shows only this small message':'الصوت والنافذة متوقفان: يظهر الطلب الجديد كرسالة صغيرة فقط','This is how a new website order sounds':'هكذا يبدو صوت الطلب الجديد من الموقع',
@@ -721,7 +732,7 @@ const AR={
  'Could not draw the invoice image — use Print / PDF.':'تعذّر إنشاء صورة الفاتورة — استخدم الطباعة / PDF.',
  // products & stock
  'Search products…':'ابحث عن منتج…','History':'السجل','Stock list':'قائمة المخزون','Count sheet':'ورقة الجرد','Products':'المنتجات','on sale':'معروض للبيع','Restock soon':'أعد التخزين قريباً','All above alert level':'الكل فوق حد التنبيه',
- 'Out of stock':'نفد من المخزون','View':'عرض','Everything available':'كل المنتجات متوفرة','Stock value':'قيمة المخزون','At selling price':'بسعر البيع','In the shop':'في المتجر الآن','boxed pieces':'قطعة معلّبة','Customers find it in the menu, build their box line by line and order it. Set the price first.':'يجده العملاء في القائمة، يكوّنون علبتهم صفاً بصف ويطلبونها. حدّدي السعر أولاً.','The customer pays':'يدفع العميل','In this list':'في هذه القائمة','worth':'بقيمة','products':'منتج','Product':'المنتج','Category':'الفئة','Price':'السعر','Stock':'المخزون','On sale':'معروض للبيع',
+ 'Out of stock':'نفد من المخزون','View':'عرض','Everything available':'كل المنتجات متوفرة','Stock value':'قيمة المخزون','At selling price':'بسعر البيع','In the shop':'في المتجر الآن','boxed pieces':'قطعة معلّبة','Customers find it in the menu, build their box line by line and order it. Set the price first.':'يجده العملاء في القائمة، يكوّنون علبتهم صفاً بصف ويطلبونها. حدّدي السعر أولاً.','The customer pays':'يدفع العميل','In this list':'في هذه القائمة','worth':'بقيمة','products':'منتج','Product':'المنتج','Category':'الفئة','Price':'السعر','Weight':'الوزن','Stock':'المخزون','On sale':'معروض للبيع',
  'Show password':'إظهار كلمة المرور','Signed in as':'تم تسجيل الدخول باسم','Owner':'المالك','Cashier':'كاشير','Access':'الصلاحية','Last sign-in':'آخر دخول','Never':'لم يدخل بعد','Add a person':'إضافة شخص','Change my password':'تغيير كلمة المرور','New person':'شخص جديد','Edit person':'تعديل الشخص','New password':'كلمة مرور جديدة','Generate':'توليد','Remove':'حذف','Current password':'كلمة المرور الحالية','Repeat the new password':'أعد كلمة المرور الجديدة','Change password':'تغيير كلمة المرور','Password changed ✓':'تم تغيير كلمة المرور ✓','The two passwords are not the same':'كلمتا المرور غير متطابقتين','Remove this person?':'حذف هذا الشخص؟','Removed':'تم الحذف','Developer login':'دخول المطوّر','Could not load the staff list.':'تعذّر تحميل قائمة الموظفين.','Leave empty to keep the current password':'اتركه فارغاً للإبقاء على كلمة المرور الحالية',
  'Owner: everything. Cashier: sales, orders, shifts and stock counts — not prices, products, reports, clients or settings.':'المالك: كل شيء. الكاشير: المبيعات والطلبات والورديات وجرد المخزون فقط — دون الأسعار والمنتجات والتقارير والعملاء والإعدادات.',
  'At least 8 characters, with letters and numbers. Write it down for this person — it is not shown again.':'8 أحرف على الأقل، بحروف وأرقام. دوّنها لهذا الشخص — لن تظهر مرة أخرى.',
@@ -924,7 +935,7 @@ async function startData(){
     const prev=seenOrders;const fresh=prev?os.filter(o=>!prev.has(o.id)&&o.channel==='web'):[];
     const paidNow=prev&&paidSeen?os.filter(o=>o.payment.paid&&o.payment.method==='card_online'&&prev.has(o.id)&&!paidSeen.has(o.id)):[];   // paid online a moment ago (card / payment link)
     seenOrders=new Set(os.map(o=>o.id));paidSeen=new Set(os.filter(o=>o.payment.paid).map(o=>o.id));ORDERS=os;
-    if(fresh.length){fresh.forEach(o=>freshIds.add(o.id));const f=fresh[0];
+    if(fresh.length){fresh.forEach(o=>freshIds.add(o.id));const f=fresh[0];autoPrintWeb(fresh);
       if(ALERT.popup)fresh.slice().reverse().forEach(orderAlert);
       else{chime();toast(`🔔 New online order <b>${esc(f.no)}</b> · ${esc(f.customer.name)} · ${money(f.total)} <u style="margin-inline-start:6px">View</u>`,true,()=>openOrder(f.id))}
       if(window.Notification&&Notification.permission==='granted'){try{const n=new Notification('The Touch — new order '+f.no,{body:f.customer.name+' · '+money(f.total),icon:'img/monogram-flat.png',tag:'tt-'+f.id});n.onclick=()=>{window.focus();n.close()}}catch(e){}}}
@@ -1090,17 +1101,23 @@ function addPreset(i,qty){const [n,p]=PRESETS[i];const f=T.lines.find(l=>!l.pid&
 function weighModal(p,line){
   let g=line?String(line.grams):'';let fresh=!!line;
   const m=modal(`<div class="mh"><img src="${esc(p.img)}" class="pthumb" style="width:42px;height:42px"><h3>${esc(p.name)}</h3><button class="x" data-close>×</button></div>
-   <div class="mb"><div class="muted small" style="text-align:center">${money(p.price)} per kg · tap a size or type the weight in grams</div>
-    <div class="bigval"><span id="wg">0</span> g</div><div class="muted" style="text-align:center;margin:-8px 0 14px;font-weight:600;font-size:16px" id="wp"></div>
-    <div class="quick">${[100,250,500,1000].map(x=>`<button data-q="${x}">${x>=1000?'1 kg':x+' g'}</button>`).join('')}</div>
+   <div class="mb"><div class="muted small" style="text-align:center">${money(p.price)} per kg · type any weight, or the amount the client wants to spend</div>
+    <div class="wbox"><label class="wf"><span>Weight</span><b><input id="wgi" size="1" inputmode="numeric" autocomplete="off" aria-label="Weight in grams" placeholder="0"><i>g</i></b></label>
+     <label class="wf"><span>Price</span><b><i>${esc(S.currency||'AED')}</i><input id="wai" size="1" inputmode="decimal" autocomplete="off" aria-label="Price" placeholder="0"></b></label></div>
+    <div class="quick">${[100,150,250,500,750,1000].map(x=>`<button data-q="${x}">${x>=1000?'1 kg':x+' g'}</button>`).join('')}</div>
     <div class="keys">${[1,2,3,4,5,6,7,8,9,'C',0,'⌫'].map(k=>`<button data-k="${k}" ${k==='C'?'aria-label="Clear"':k==='⌫'?'aria-label="Delete"':''}>${k}</button>`).join('')}</div></div>
    <div class="mf">${posKb('<kbd>0-9</kbd> weight · <kbd>Enter</kbd> add')}<button class="btn b-line" data-close>Cancel</button><button class="btn b-dark" id="wok" data-ok style="min-width:170px">${line?'Update':'Add to sale'}</button></div>`,'pm');
   const ok=m.querySelector('#wok');
-  const draw=()=>{const n=+g||0;m.querySelector('#wg').textContent=n.toLocaleString('en');m.querySelector('#wp').textContent=money(U.r2(p.price*n/1000));m.querySelectorAll('.quick button').forEach(b=>b.classList.toggle('on',b.dataset.q===g));ok.disabled=n<=0;ok.style.opacity=n>0?'':'.45';ok.textContent=(line?'Update':'Add')+(n>0?' · '+money(U.r2(p.price*n/1000)):' to sale')};draw();
+  const wgi=m.querySelector('#wgi'),wai=m.querySelector('#wai');
+  const draw=(from)=>{const n=+g||0;if(from!=='g')wgi.value=g;if(from!=='a')wai.value=n>0?String(U.r2(p.price*n/1000)):'';m.querySelectorAll('.quick button').forEach(b=>b.classList.toggle('on',b.dataset.q===g));ok.disabled=n<=0;ok.style.opacity=n>0?'':'.45';ok.textContent=(line?'Update':'Add')+(n>0?' · '+money(U.r2(p.price*n/1000)):' to sale')};draw();
   const key=k=>{if(k==='C')g='';else if(k==='⌫')g=g.slice(0,-1);else{if(fresh)g='';if(g.length<5&&!(g===''&&k==='0'))g+=k}fresh=false;draw()};
   m.querySelector('.quick').onclick=e=>{const b=e.target.closest('button');if(b){g=b.dataset.q;fresh=true;draw()}};
   m.querySelector('.keys').onclick=e=>{const b=e.target.closest('button');if(b)key(b.dataset.k)};
-  m._key=e=>{if(/^\d$/.test(e.key)){key(e.key);return true}if(e.key==='Backspace'){key('⌫');return true}if(e.key==='Delete'||e.key==='c'||e.key==='C'){key('C');return true}return false};
+  // typing in the boxes: grams -> price, or price -> grams (rounded to the gram)
+  wgi.oninput=()=>{g=wgi.value.replace(/\D/g,'').replace(/^0+/,'').slice(0,5);wgi.value=g;fresh=false;draw('g')};
+  wai.oninput=()=>{const a=parseFloat(wai.value.replace(',','.'))||0;g=a>0&&p.price>0?String(Math.min(99999,Math.round(a/p.price*1000))):'';fresh=false;draw('a')};
+  [wgi,wai].forEach(x=>{x.onfocus=()=>x.select();x.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ok.click()}}});
+  m._key=e=>{if(e.target===wgi||e.target===wai)return false;if(/^\d$/.test(e.key)){key(e.key);return true}if(e.key==='Backspace'){key('⌫');return true}if(e.key==='Delete'||e.key==='c'||e.key==='C'){key('C');return true}return false};
   ok.onclick=()=>{const n=+g||0;if(n<=0)return;if(line){line.grams=n;saveT();drawTicket(line.k)}else addLine(p,1,n);m.close()};
 }
 function customItem(pre){
@@ -1288,6 +1305,7 @@ function doneModal(o){
     ${o.payment.change?`<div class="change big" style="margin:16px auto 0;max-width:300px"><small>Change to give</small>${money(o.payment.change)}</div>`:''}</div>
     <div class="rprev" style="margin-top:18px">${receiptHTML(o)}</div></div>
    <div class="mf donea" style="justify-content:center"><button class="btn b-line" id="rpr">🖨 Print receipt</button><button class="btn b-line" id="rinv">Invoice · WhatsApp</button><button class="btn b-dark" data-close data-ok style="min-width:150px">New sale</button></div>`,'pm');
+  if(PRINT.pos)setTimeout(()=>printReceipt(o),350);   // Settings → Automatic printing → POS sale
   m.querySelector('#rpr').onclick=()=>printReceipt(o);m.querySelector('#rinv').onclick=()=>invoiceModal(o);m._key=e=>{if(e.key==='p'||e.key==='P'){printReceipt(o);return true}return false};
   m.onclose=()=>{if(posFine()&&$('#posQ'))$('#posQ').focus()};
 }
@@ -1320,6 +1338,35 @@ function receiptText(o){const L=[`*The Touch* — ${invTitle()} ${o.no}`,invDate
   L.push('',S.receiptFooter);if(S.instagram)L.push('@'+S.instagram);return L.join('\n')}
 function printHTML(h,a4){$('#printArea').innerHTML=h;$('#pgsz').textContent=a4?(h.indexOf('class="tdoc"')>=0?'@page{size:A4;margin:9mm 10mm}':'@page{size:A4;margin:12mm 14mm}'):'@page{size:80mm auto;margin:3mm}';/* company documents carry their own page frame: smaller margins */const img=$('#printArea img');const go=()=>setTimeout(()=>{try{window.print()}catch(e){}},80);if(img&&!img.complete){img.onload=go;img.onerror=go}else go()}
 function printReceipt(o){printHTML(receiptHTML(o))}
+/* =================== automatic printing (Settings → Automatic printing, this device only) ===================
+   Chrome prints without its print window only when it is started with --kiosk-printing: the shortcut made by
+   printShortcut() opens the admin that way, on the default printer of this computer. Without it the print window opens. */
+const PRINT=Object.assign({pos:false,web:false,webWhat:'both'},(()=>{try{return JSON.parse(localStorage.getItem('tt_print')||'{}')}catch(e){return {}}})());
+const savePrint=()=>{try{localStorage.setItem('tt_print',JSON.stringify(PRINT))}catch(e){}};
+const printedIds=(()=>{try{return new Set(JSON.parse(localStorage.getItem('tt_printed')||'[]'))}catch(e){return new Set()}})();   // each website order prints once on this device
+const markPrinted=id=>{printedIds.add(id);try{localStorage.setItem('tt_printed',JSON.stringify([...printedIds].slice(-400)))}catch(e){}};
+/* the packing ticket: what to prepare, for whom and when, in big letters (no prices) */
+function ticketHTML(o){const p=o.payment||{},g=o.gift||{};
+  return `<div class="rcpt tkt"><div class="c b" style="font-size:13px;letter-spacing:.1em">PACKING TICKET</div><div class="c tno">${esc(o.no)}</div>
+   <div class="c">${o.channel==='web'?'Website order':'Order'} · ${new Date(o.created).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</div><hr>
+   <div class="tbig">${o.fulfil==='pickup'?'PICK-UP':o.fulfil==='delivery'?'DELIVERY':'IN STORE'} · ${esc(niceDate(o.date)||'')}</div>${o.slot?`<div class="tbig">${esc(o.slot)}</div>`:''}
+   <div style="margin-top:4px"><b>${esc(o.customer.name||'')}</b> ${esc(o.customer.phone||'')}</div>
+   ${o.fulfil==='delivery'?`<div>${esc([o.address,o.area,o.emirate].filter(Boolean).join(', '))}</div>`:''}<hr>
+   ${o.items.map(l=>`<div class="tit"><span class="tq">${l.unit==='kg'?esc(U.qtyLabel(l))+(l.qty>1?' x'+l.qty:''):l.qty+' x'}</span><span><b>${esc(l.name)}</b></span></div>${Array.isArray(l.box)&&l.box.length?`<ol class="tbox">${l.box.map(b=>`<li>${esc(b.name)}</li>`).join('')}</ol>`:''}`).join('')}<hr>
+   ${g.msg||g.to?`<div class="b">GIFT${g.to?' for '+esc(g.to):''}${g.phone?' · '+esc(g.phone):''}</div>${g.msg?`<div class="tmsg">${esc(g.msg)}</div>`:''}<hr>`:''}
+   ${o.notes?`<div><b>Notes:</b> ${esc(o.notes)}</div><hr>`:''}
+   <div class="tbig">${p.paid?'PAID':'NOT PAID · collect '+esc(S.currency||'AED')+' '+(+o.total).toFixed(2)}</div><div>${esc(payName(o))}</div></div>`}
+/* print several documents one after the other (each waits for the one before) */
+let printBusy=Promise.resolve();
+function printSeq(docs){printBusy=printBusy.then(()=>docs.reduce((pr,h)=>pr.then(()=>new Promise(done=>{printHTML(h);setTimeout(done,1600)})),Promise.resolve()));return printBusy}
+function autoPrintWeb(os){if(!PRINT.web)return;
+  os.slice().reverse().forEach(o=>{if(printedIds.has(o.id))return;markPrinted(o.id);
+    const docs=PRINT.webWhat==='ticket'?[ticketHTML(o)]:PRINT.webWhat==='invoice'?[receiptHTML(o)]:[ticketHTML(o),receiptHTML(o)];printSeq(docs)})}
+/* a desktop shortcut for the shop laptop: Chrome with its own profile and silent printing, opening this admin */
+function printShortcut(){const url=location.origin+'/admin.html';
+  const bat=['@echo off','rem The Touch admin with automatic printing (prints straight to the default printer of this computer)',
+    'start "" chrome --user-data-dir="%LOCALAPPDATA%\\TheTouchAdmin" --kiosk-printing --app='+url,''].join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bat],{type:'application/octet-stream'}));a.download='The Touch Admin (auto print).bat';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 
 /* =================== invoice: branded image (WhatsApp / download) + A4 print / PDF =================== */
 const LOGO=new Image();LOGO.src='img/logo-burgundy.png';
@@ -2169,6 +2216,15 @@ function renderSettings(){
      <div class="fld"><label>Order pop-up</label><div class="seg" id="alpop"><button type="button" data-v="1" class="${ALERT.popup?'on':''}">On</button><button type="button" data-v="" class="${ALERT.popup?'':'on'}">Off</button></div></div>
      <div class="fld"><label>Try it</label><button type="button" class="btn b-line" id="btest" style="width:100%">🔔 Test order alert</button></div>
     </div><p class="small muted" style="margin-top:12px;line-height:1.6">A new website order rings and opens a pop-up with its details. Keep this page open: it also works while you are on another tab. <span id="alnote"></span></p></div>
+   <div class="card sec"><h4>Automatic printing <small>This device only · saved instantly</small></h4><div class="grid2">
+     <div class="fld"><label>POS sale: print the receipt</label><div class="seg" id="prpos"><button type="button" data-v="1" class="${PRINT.pos?'on':''}">On</button><button type="button" data-v="" class="${PRINT.pos?'':'on'}">Off</button></div></div>
+     <div class="fld"><label>New website order: print</label><div class="seg" id="prweb"><button type="button" data-v="1" class="${PRINT.web?'on':''}">On</button><button type="button" data-v="" class="${PRINT.web?'':'on'}">Off</button></div></div>
+     <div class="fld"><label>For a website order</label><div class="seg" id="prwhat">${[['both','Ticket + invoice'],['ticket','Packing ticket'],['invoice','Invoice']].map(([k,n])=>`<button type="button" data-w="${k}" class="${PRINT.webWhat===k?'on':''}">${n}</button>`).join('')}</div></div>
+     <div class="fld"><label>Try it</label><button type="button" class="btn b-line" id="prtest" style="width:100%">🖨 Test print</button></div>
+    </div>
+    <ol class="small muted prsteps"><li>Connect the receipt printer and make it the <b>default printer</b> in Windows (Settings → Bluetooth &amp; devices → Printers).</li>
+     <li><button type="button" class="lnk" id="prsc">Download the shortcut</button>, put it on the desktop and always open the admin with it. It prints without asking.</li>
+     <li>Sign in once in that window, switch the printing on here, and keep it open: website orders print as they arrive.</li></ol></div>
    <div class="card sec own"><h4>Boutique</h4><div class="grid2">
      ${[['storeName','Store name'],['phone','Phone'],['whatsapp','WhatsApp number for orders (e.g. 9715…)'],['instagram','Instagram'],['email','Email'],['trn','VAT TRN (printed on receipts)'],['address','Address'],['hours','Opening hours (contact page)'],['mapUrl','Google Maps link (contact page, optional)'],['vatRate','VAT %'],['announcement','Website announcement bar'],['receiptFooter','Receipt footer']].map(([k,l])=>`<div class="fld ${['announcement','receiptFooter','address','mapUrl'].includes(k)?'full':''}"><label>${l}</label><input data-k="${k}" value="${esc(S[k]==null?'':S[k])}"></div>`).join('')}
    </div></div>
@@ -2212,6 +2268,13 @@ function renderSettings(){
   segOn('#alsnd','sound');segOn('#alrep','repeat');segOn('#alpop','popup');
   $('#altone').onclick=e=>{const b=e.target.closest('button');if(!b)return;ALERT.tone=b.dataset.t;saveAlert();$('#altone').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));chime(true)};
   $('#alvol').onchange=e=>{ALERT.vol=+e.target.value||80;saveAlert();chime(true)};
+  const prSeg=(id,k)=>$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;PRINT[k]=!!b.dataset.v;savePrint();$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+    if(k==='web'&&PRINT.web)ORDERS.filter(o=>o.channel==='web').forEach(o=>markPrinted(o.id));   // orders already here are not printed again
+    toast(PRINT[k]?'Automatic printing on ✓':'Automatic printing off')};
+  prSeg('#prpos','pos');prSeg('#prweb','web');
+  $('#prwhat').onclick=e=>{const b=e.target.closest('button');if(!b)return;PRINT.webWhat=b.dataset.w;savePrint();$('#prwhat').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};
+  $('#prtest').onclick=()=>{const o=sampleOrder();printSeq(PRINT.webWhat==='ticket'?[ticketHTML(o)]:PRINT.webWhat==='invoice'?[receiptHTML(o)]:[ticketHTML(o),receiptHTML(o)])};
+  $('#prsc').onclick=printShortcut;
   $('#btest').onclick=()=>{if(alertM)return;if(ALERT.popup)showAlert(sampleOrder());else{chime();toast(ALERT.sound?'🔔 This is how a new website order sounds':'Sound and pop-up are both off: a new order shows only this small message',true)}};
   const note=()=>{const n=$('#alnote');if(!n||!window.Notification)return;const st=Notification.permission;
     n.innerHTML=st==='granted'?'Desktop notifications are on.':st==='denied'?'Desktop notifications are blocked in this browser.':'<button type="button" class="btn b-line b-sm" id="alperm" style="margin-inline-start:6px">Allow desktop notifications</button>';
