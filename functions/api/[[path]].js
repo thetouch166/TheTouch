@@ -688,15 +688,15 @@ function customerMail(d, s, site) {
   return frame(`<div style="font-family:Georgia,serif;font-size:24px;margin-bottom:8px">Thank you${c.name ? ', ' + H(String(c.name).split(' ')[0]) : ''}</div>
 <p style="font-size:14px;line-height:1.7;margin:0 0 20px;color:#5a4a3f">We have received your order <b>${H(d.no)}</b>. ${due ? 'It is confirmed as soon as your card payment is complete.' : 'Our concierge will confirm it with you shortly on WhatsApp.'}</p>${orderTable(d)}${orderFacts(d)}${page ? mailBtn(page, due ? 'COMPLETE YOUR PAYMENT' : 'VIEW YOUR ORDER &amp; INVOICE') : ''}${wa ? `<p style="margin:16px 0 0;text-align:center;font-size:13px"><a href="https://wa.me/${wa}?text=${encodeURIComponent('Hello, about my order ' + d.no)}" style="color:#9c6036">Message us on WhatsApp</a></p>` : ''}`, s);
 }
-/* boutique inbox: the mail worker when it is connected, otherwise Resend */
+/* boutique inbox (SHOP_EMAIL = orders@, read in Google Workspace): Resend when its key is set, otherwise the Cloudflare mail worker */
 async function sendShop(env, msg) {
   try {
+    if (env.RESEND_API_KEY) return await send(env, msg);
     if (env.MAIL) {
       const r = await env.MAIL.fetch('https://mail/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject: msg.subject, html: msg.html, replyTo: msg.reply_to }) });
       const t = await r.text(); if (!r.ok) console.error('mail worker', r.status, t.slice(0, 300));
       let j = {}; try { j = JSON.parse(t); } catch (e) { } return { ok: r.ok && j.ok !== false, error: j.error, via: 'cloudflare' };
     }
-    if (env.RESEND_API_KEY) { await send(env, msg); return { ok: true, via: 'resend' }; }
     return { ok: false, error: 'No mail service is connected' };
   } catch (e) { console.error('sendShop', e && e.message); return { ok: false, error: String((e && e.message) || e).slice(0, 200) }; }
 }

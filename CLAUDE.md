@@ -18,7 +18,7 @@ Design reference: bateel.com (elegant, airy, premium). Every change must keep th
   `tt_tok` (30 days; a password change or removal signs the person out). Endpoints: `/api/login`, `/api/me`, `/api/staff`,
   `/api/password`. Changing DATABASE_URL invalidates the admin-made passwords (the hash is keyed with it) — set
   `PASSWORD_PEPPER` first if the database ever moves.
-- Email: boutique notifications (new web order, event enquiry, morning sales summary) go to the shop inbox through
+- Email (since 28 Nov 2026 the domain mail is Google Workspace: info@ with aliases hello@ + orders@; Cloudflare Email Routing is off). New web orders and enquiries go to SHOP_EMAIL = orders@ through **Resend** (`sendShop` prefers it); the morning sales summary still goes to the old shop Gmail through
   the **mail worker** (`mail-worker/`, Worker `the-touch-mail`, service binding `MAIL`, Cloudflare Email — no outside
   account). Customer confirmation emails go through **Resend** once `RESEND_API_KEY` is set. Cloudflare Email Routing
   forwards `hello@` and `orders@thetouchchocolate.com` to the shop Gmail.
