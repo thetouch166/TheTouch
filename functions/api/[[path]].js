@@ -192,7 +192,14 @@ function publicCreateOk(col, d) {
 /* edge cache for the website's product list + settings (purged when staff save) */
 const cacheKey = (origin, col) => new Request(origin + '/api/db/' + col + '?edge=1');
 async function purge(origin, col) { try { await caches.default.delete(cacheKey(origin, col)); } catch (e) { } }
-const publicDoc = (col, d) => { if (col === 'settings') { delete d.pin; delete d.bank; } return d; };   // bank details: only on a company's own quotation / invoice page
+/* card payment is offered to customers only with LIVE Stripe keys: test keys "pay" without money, so an order could show
+   Paid when nothing was paid. ALLOW_TEST_PAYMENTS=1 (local .dev.vars only) lets the tests use the stand-in. */
+const cardOn = env => !!env.STRIPE_SECRET_KEY && (/^(sk|rk)_live_/.test(String(env.STRIPE_SECRET_KEY)) || env.ALLOW_TEST_PAYMENTS === '1');
+const publicDoc = (col, d, env) => {
+  if (col === 'settings') { delete d.pin; delete d.bank;   // bank details: only on a company's own quotation / invoice page
+    if (env && !cardOn(env) && Array.isArray(d.onlinePayments)) { d.onlinePayments = d.onlinePayments.filter(k => k !== 'card_online'); if (!d.onlinePayments.length) d.onlinePayments = ['cod']; } }
+  return d;
+};
 
 /* "something new happened" signal for admin screens in a background tab: they ask GET /api/ping (no database, so the
    database can sleep) and only load the changes when this time moves. Written when a website order / enquiry arrives
@@ -217,7 +224,7 @@ async function orderByNo(db, no, k) {
 }
 /* staff sent a payment link for exactly this total (POST /api/pay/link) */
 const linkOk = o => { const p = (o && o.payment) || {}; return Number(p.linkTotal) > 0 && Math.abs(Number(p.linkTotal) - Number(o.total)) < 0.005 && NOW() - Number(p.linkAt) < 30 * DAY; };
-const payable = (env, o) => { const p = o.payment || {}; return !!env.STRIPE_SECRET_KEY && o.status !== 'cancelled' && p.paid !== true && (linkOk(o) || (o.channel === 'web' && p.method === 'card_online' && NOW() - Number(o.created) < 2 * DAY)); };
+const payable = (env, o) => { const p = o.payment || {}; return cardOn(env) && o.status !== 'cancelled' && p.paid !== true && (linkOk(o) || (o.channel === 'web' && p.method === 'card_online' && NOW() - Number(o.created) < 2 * DAY)); };
 async function orderView(env, db, no, url) {
   const o = await orderByNo(db, String(no || ''), String(url.searchParams.get('k') || ''));
   if (!o) return err(404, 'Order not found');
@@ -318,7 +325,7 @@ export async function onRequest(ctx) {
       await db.tx([['insert into login_fail (ip, at) values ($1,$2)', [ip, NOW()]], ['insert into login_fail (ip, at) values ($1,$2)', [ekey, NOW()]], ['delete from login_fail where at<$1', [NOW() - DAY]]]);
       return err(401, 'Wrong email or password');
     }
-    if (a === 'me') return who ? json({ email: who.email, role: who.role, name: who.name, source: who.source, pay: !!env.STRIPE_SECRET_KEY, mail: !!env.RESEND_API_KEY }) : err(401, 'Sign in');
+    if (a === 'me') return who ? json({ email: who.email, role: who.role, name: who.name, source: who.source, pay: cardOn(env), payTest: !!env.STRIPE_SECRET_KEY && !cardOn(env), mail: !!env.RESEND_API_KEY }) : err(401, 'Sign in');
     if (a === 'staff') return await staffApi(ctx, db, who, col);
     if (a === 'password' && M === 'POST') return await changePassword(ctx, db, who);
 
@@ -374,7 +381,7 @@ export async function onRequest(ctx) {
       const t = NOW(); const edge = !staff;
       if (edge) { try { const hit = await caches.default.match(cacheKey(url.origin, col)); if (hit) return json(await hit.text()); } catch (e) { } }
       const r = await db.q('select data::text from docs where col=$1 and not deleted', [col]);
-      const rows = edge ? r.rows.map(([d]) => JSON.stringify(publicDoc(col, JSON.parse(d)))) : r.rows.map(([d]) => d);
+      const rows = edge ? r.rows.map(([d]) => JSON.stringify(publicDoc(col, JSON.parse(d), env))) : r.rows.map(([d]) => d);
       const body = '{"t":' + t + ',"rows":[' + rows.join(',') + ']}';
       if (edge) ctx.waitUntil(caches.default.put(cacheKey(url.origin, col), new Response(body, { headers: { 'Cache-Control': 'public, max-age=60' } })).catch(() => { }));
       return json(body);
@@ -384,7 +391,7 @@ export async function onRequest(ctx) {
       if (staff && !owner && OWNER_COLS.includes(col)) return err(403, OWNER_ONLY);
       const r = await db.q('select data::text from docs where col=$1 and id=$2 and not deleted', [col, id]);
       if (!r.rows.length) return err(404, 'Not found');
-      return json(staff ? r.rows[0][0] : JSON.stringify(publicDoc(col, JSON.parse(r.rows[0][0]))));
+      return json(staff ? r.rows[0][0] : JSON.stringify(publicDoc(col, JSON.parse(r.rows[0][0]), env)));
     }
     if (!id) return err(405, 'Method not allowed');
 
@@ -505,6 +512,7 @@ async function settle(ctx, db, session, url) {
   const origin = url.origin;
   const id = String((session && (session.client_reference_id || (session.metadata || {}).order_id)) || '');
   if (!session || session.payment_status !== 'paid' || !ID.test(id)) return { paid: false };
+  if (session.livemode === false && ctx.env.ALLOW_TEST_PAYMENTS !== '1') { console.error('stripe test-mode payment ignored', id); return { paid: false }; }   // a test card never marks an order paid
   const o = await getDoc(db, 'orders', id); if (!o) return { paid: false };
   if (o.payment && o.payment.paid) return { paid: true, no: o.no };
   if (String(session.currency).toLowerCase() !== 'aed' || Number(session.amount_total) !== fils(o.total)) { console.error('stripe amount mismatch', id, session.amount_total, o.total); return { paid: false, no: o.no }; }
@@ -558,7 +566,7 @@ async function pay(ctx, db, op, url, who) {
     }
     return json({ received: true });
   }
-  if (!env.STRIPE_SECRET_KEY) return err(503, op === 'link' ? 'Card payment is not connected yet (Stripe). Once it is, this button sends the client a payment link.' : 'Card payment is not available yet');
+  if (!env.STRIPE_SECRET_KEY || ((op === 'link' || op === 'checkout') && !cardOn(env))) return err(503, op === 'link' ? 'Card payment is not connected yet (Stripe live keys). Once it is, this button sends the client a payment link.' : 'Card payment is not available yet');
   /* owner, once after the key is set: checks the Stripe account, opens (and closes) a payment page in AED the way the website
      does, and makes sure Stripe's webhook points at this site. Returns no secret. */
   if (op === 'setup' && M === 'POST') {

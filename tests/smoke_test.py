@@ -98,6 +98,7 @@ with sync_playwright() as p:
     check('POS ticket total', abs(total - (185 * 0.25 + 185 * 0.5)) < 0.01, f'AED {total}')
     a.click('#payBtn'); a.wait_for_timeout(400); a.fill('#tend', '200'); a.click('#pok'); a.wait_for_timeout(900)
     pos = [o for o in orders(a) if o.get('channel') == 'pos']
+    pos = sorted(pos, key=lambda o: o.get('created') or 0)   # the API returns them in no fixed order
     check('POS sale saved with change', pos and abs(pos[-1]['payment'].get('change', 0) - (200 - total)) < 0.01)
     a.keyboard.press('Escape'); a.wait_for_timeout(300)
 

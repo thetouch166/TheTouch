@@ -1228,7 +1228,7 @@ function pageCheckout(){syncCart();
     </form>
     <aside class="sum" id="sum"><button type="button" class="sumtog" id="sumTog" aria-expanded="false" aria-controls="sumBody"><span>Order summary<small id="sumCount"></small></span><b id="sumMini"></b></button>
      <div class="sumbody" id="sumBody"><h4><span>Order summary</span> <a href="/shop/all" onclick="event.preventDefault();openDrawer('cart')">Edit bag</a></h4><div id="sumItems"></div><div id="sumTot"></div>
-      <ul class="cotrust"><li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="1.5"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>Card details go straight to Stripe. We never see or store them.</li>
+      <ul class="cotrust">${pays.includes('card_online')?'<li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="1.5"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>Card details go straight to Stripe. We never see or store them.</li>':''}
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>Hand-packed and delivered chilled across the Emirates.</li>
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 00-7.8 13.5L3 21l4.6-1.2A9 9 0 1012 3z"/></svg>We confirm your order with you on WhatsApp.</li></ul></div></aside>
   </div>

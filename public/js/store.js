@@ -313,7 +313,7 @@
       if (subtotal >= free && emirate === 'Abu Dhabi') return 0;
       return Number((s.delivery || {})[emirate] || 0);
     },
-    payLabel(k) { return ({ cash: 'Cash', card: 'Card', split: 'Cash + Card', cod: 'Cash on delivery', card_on_delivery: 'Card on delivery', link: 'Payment link', card_online: 'Card online', paid: 'Paid' })[k] || k; },
+    payLabel(k) { return ({ cash: 'Cash', card: 'Card', bank: 'Bank transfer', split: 'Cash + Card', cod: 'Cash on delivery', card_on_delivery: 'Card on delivery', link: 'Payment link', card_online: 'Card online', paid: 'Paid' })[k] || k; },
     STATUSES: [
       { id: 'new', name: 'New', color: '#cd9754' },
       { id: 'confirmed', name: 'Confirmed', color: '#3b3d50' },
@@ -324,7 +324,7 @@
     ]
   };
   // Normalise/sanitise orders coming from the database (protects admin from malformed or malicious web orders)
-  const METHODS = ['cash', 'card', 'split', 'cod', 'card_on_delivery', 'link', 'card_online'];   // card_online = paid on the website (Stripe)
+  const METHODS = ['cash', 'card', 'bank', 'split', 'cod', 'card_on_delivery', 'link', 'card_online'];   // card_online = paid on the website (Stripe)
   const STATUS = ['new', 'confirmed', 'preparing', 'ready', 'completed', 'cancelled'];
   const safeId = v => String(v == null ? '' : v).replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 64);
   const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
@@ -349,7 +349,7 @@
     ['subtotal', 'discount', 'delivery', 'total', 'vat'].forEach(k => o[k] = num(o[k]));
     const p = o.payment = Object.assign({}, o.payment || {});
     p.method = METHODS.includes(p.method) ? p.method : 'cod'; p.paid = p.paid === true;
-    ['cash', 'card', 'other', 'tendered', 'change'].forEach(k => { if (p[k] != null) p[k] = num(p[k]) });
+    ['cash', 'card', 'bank', 'other', 'tendered', 'change'].forEach(k => { if (p[k] != null) p[k] = num(p[k]) });
     if (o.channel === 'web') { // web totals must match their lines (cannot be trusted)
       const sub = U.r2(o.items.reduce((a, l) => a + U.lineTotal(l), 0));
       if (Math.abs(sub - o.subtotal) > 0.01 || Math.abs(U.r2(sub - o.discount + o.delivery) - o.total) > 0.01) o.tampered = true;

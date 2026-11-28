@@ -377,6 +377,8 @@ table.t tr:hover td{background:var(--soft2)}
 .quick button{height:46px;border-radius:11px;border:1.5px solid var(--line);font-weight:600}
 .quick button.on{border-color:var(--acc);background:var(--acc);color:var(--on-acc)}
 .paytabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-bottom:18px}
+.bkbox{border:1px solid var(--line);border-radius:12px;padding:4px 14px;background:var(--soft)}.bkbox .meter b{font-size:13px;word-break:break-all;text-align:end}
+@media(max-width:600px){.paytabs{grid-auto-flow:row;grid-template-columns:1fr 1fr}}
 .paytabs button{height:66px;border-radius:13px;border:2px solid var(--line);font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12.5px}
 .paytabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6}
 .paytabs button.on{border-color:var(--acc);background:var(--sel);color:var(--hd)}
@@ -708,7 +710,7 @@ const AR={
  'Back':'رجوع','Complete sale':'إتمام البيع','Confirm order':'تأكيد الطلب','Saving…':'جارٍ الحفظ…','Try again':'حاول مرة أخرى','Sale complete':'تمت عملية البيع','Order confirmed':'تم تأكيد الطلب','now in Orders':'موجود الآن في الطلبات',
  'Print receipt':'طباعة الإيصال','Invoice · WhatsApp':'الفاتورة · واتساب','Receipt':'إيصال','Mark as paid':'تحديد كمدفوع','in Orders.':'في الطلبات.','Collect payment on':'حصّل الدفعة عند','delivery':'التوصيل','pick-up':'الاستلام','and tap':'واضغط',
  // payment labels
- 'Cash on delivery':'الدفع نقداً عند التوصيل','Card on delivery':'الدفع بالبطاقة عند التوصيل','Payment link':'رابط دفع','Cash + Card':'نقداً + بطاقة','Cash on pick-up':'نقداً عند الاستلام','Card on pick-up':'بطاقة عند الاستلام','Paid':'مدفوع','Link / online':'رابط / أونلاين',
+ 'Cash on delivery':'الدفع نقداً عند التوصيل','Card on delivery':'الدفع بالبطاقة عند التوصيل','Payment link':'رابط دفع','Bank transfer':'تحويل بنكي','Transfer reference (optional)':'مرجع التحويل (اختياري)','Account name':'اسم الحساب','Account no.':'رقم الحساب','The client transfers this amount to the shop\'s account':'يحوّل العميل هذا المبلغ إلى حساب المتجر','Cash + Card':'نقداً + بطاقة','Cash on pick-up':'نقداً عند الاستلام','Card on pick-up':'بطاقة عند الاستلام','Paid':'مدفوع','Link / online':'رابط / أونلاين',
  // shift
  'Cashier name':'اسم الكاشير','Opening cash in drawer (AED)':'النقد الافتتاحي في الدرج (درهم)',"At closing you'll count the drawer and the system shows any difference.":'عند الإغلاق تعدّ النقد في الدرج ويُظهر النظام أي فرق.','Later':'لاحقاً',
  'Opened':'فُتحت','Payments taken':'المدفوعات المستلمة','Opening cash':'النقد الافتتاحي','Expected in drawer':'المتوقع في الدرج','Cash counted (AED)':'النقد المعدود (درهم)','Close & print':'إغلاق وطباعة','Drawer balanced ✦':'الدرج متوازن ✦','Short':'عجز','Over':'زيادة',
@@ -890,18 +892,18 @@ function openShiftModal(after){
     try{await DB.put('shifts',SHIFT)}catch(e){}drawShiftPill();m.close();toast('Shift opened — welcome '+esc(c));if(after)after();if(VIEW==='home')renderHome()};
 }
 function shiftTotals(sh){const os=ORDERS.filter(o=>o.payment&&o.payment.paidShift===sh.id&&o.status!=='cancelled');
-  const cash=U.r2(os.reduce((a,o)=>a+(o.payment.cash||0),0)),card=U.r2(os.reduce((a,o)=>a+(o.payment.card||0),0)),other=U.r2(os.reduce((a,o)=>a+(o.payment.other||0),0));
-  return{os,cash,card,other,total:U.r2(cash+card+other),expected:U.r2(sh.float+cash)}}
+  const cash=U.r2(os.reduce((a,o)=>a+(o.payment.cash||0),0)),card=U.r2(os.reduce((a,o)=>a+(o.payment.card||0),0)),other=U.r2(os.reduce((a,o)=>a+(o.payment.other||0),0)),bank=U.r2(os.reduce((a,o)=>a+(o.payment.bank||0),0));
+  return{os,cash,card,bank,other,total:U.r2(cash+card+bank+other),expected:U.r2(sh.float+cash)}}
 function closeShiftModal(){
   const t=shiftTotals(SHIFT);
   const m=modal(`<div class="mh"><h3>Close shift · ${esc(SHIFT.cashier)}</h3><button class="x" data-close>×</button></div>
    <div class="mb"><div class="meter"><span>Opened</span><b>${U.fmtTime(SHIFT.openedAt)}</b></div><div class="meter"><span>Payments taken</span><b>${t.os.length}</b></div>
-    <div class="meter"><span>💵 Cash</span><b>${money(t.cash)}</b></div><div class="meter"><span>💳 Card</span><b>${money(t.card)}</b></div>${t.other?`<div class="meter"><span>🔗 Link / online</span><b>${money(t.other)}</b></div>`:''}
+    <div class="meter"><span>💵 Cash</span><b>${money(t.cash)}</b></div><div class="meter"><span>💳 Card</span><b>${money(t.card)}</b></div>${t.bank?`<div class="meter"><span>🏦 Bank transfer</span><b>${money(t.bank)}</b></div>`:''}${t.other?`<div class="meter"><span>🔗 Link / online</span><b>${money(t.other)}</b></div>`:''}
     <div class="meter"><span>Opening cash</span><b>${money(SHIFT.float)}</b></div><div class="meter" style="font-size:15px"><span><b>Expected in drawer</b></span><b style="color:var(--hd)">${money(t.expected)}</b></div>
     <div class="fld" style="margin-top:14px"><label>Cash counted (AED)</label><input id="cc" type="number" inputmode="decimal" style="height:56px;font-size:22px;text-align:center;font-weight:700"></div><div id="var"></div></div>
    <div class="mf"><button class="btn b-line" data-close>Cancel</button><button class="btn b-dark" id="cok" style="min-width:170px">Close &amp; print</button></div>`);
   const cc=m.querySelector('#cc');cc.oninput=()=>{const v=U.r2((+cc.value||0)-t.expected);m.querySelector('#var').innerHTML=cc.value?`<div class="change ${v<0?'neg':''}">${v===0?'Drawer balanced ✦':(v<0?'Short ':'Over ')+money(Math.abs(v))}</div>`:''};setTimeout(()=>cc.focus(),60);
-  m.querySelector('#cok').onclick=async()=>{if(cc.value===''){cc.focus();toast('Count the cash in the drawer and enter the amount');return}const counted=+cc.value;const sh=Object.assign({},SHIFT,{closedAt:Date.now(),counted,expected:t.expected,cash:t.cash,card:t.card,other:t.other,variance:U.r2(counted-t.expected),count:t.os.length,status:'closed'});
+  m.querySelector('#cok').onclick=async()=>{if(cc.value===''){cc.focus();toast('Count the cash in the drawer and enter the amount');return}const counted=+cc.value;const sh=Object.assign({},SHIFT,{closedAt:Date.now(),counted,expected:t.expected,cash:t.cash,card:t.card,bank:t.bank,other:t.other,variance:U.r2(counted-t.expected),count:t.os.length,status:'closed'});
     try{await DB.put('shifts',sh)}catch(e){}S.lastFloat=SHIFT.float;SHIFT=null;localStorage.removeItem('tt_shift');drawShiftPill();m.close();
     printHTML(`<div class="rcpt"><div class="c"><img src="img/logo-burgundy.png"><div class="b">SHIFT REPORT</div><div>${esc(sh.cashier)}</div><div>${new Date(sh.openedAt).toLocaleString('en-GB')} →<br>${new Date(sh.closedAt).toLocaleString('en-GB')}</div></div><hr>
       <div class="row"><span>Payments</span><span>${sh.count}</span></div><div class="row"><span>Cash</span><span>${sh.cash.toFixed(2)}</span></div><div class="row"><span>Card</span><span>${sh.card.toFixed(2)}</span></div><div class="row"><span>Link/online</span><span>${sh.other.toFixed(2)}</span></div><hr>
@@ -1263,6 +1265,7 @@ function payModal(){
    <div class="mb">
     <div class="paytabs"><button data-m="cash"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/></svg>Cash</button>
      <button data-m="card"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Card</button>
+     <button data-m="bank"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/></svg>Bank transfer</button>
      <button data-m="split"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>Split</button>
      ${later?`<button data-m="later"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Pay later</button>`:''}</div>
     <div id="pbody"></div></div>
@@ -1277,15 +1280,21 @@ function payModal(){
         body.querySelectorAll('.quick button').forEach(b=>b.classList.toggle('on',tend!==''&&+b.dataset.v===+tend))};upd();ti.oninput=upd;
       body.querySelector('.quick').onclick=e=>{const b=e.target.closest('button');if(b){ti.value=b.dataset.v;upd()}};if(posFine())setTimeout(()=>ti.focus(),60)}
     else if(method==='card'){body.innerHTML=`<div style="text-align:center;padding:12px 0 6px"><div class="muted small">Charge this amount on the card terminal</div><div class="bigval">${money(tot)}</div></div><div class="fld"><label>Approval / ref no. (optional)</label><input id="ref" value="${esc(ref)}"></div>`;body.querySelector('#ref').oninput=e=>ref=e.target.value}
+    else if(method==='bank'){const bk=S.bank||{};const r=(k,v)=>v?`<div class="meter"><span>${k}</span><b data-en style="user-select:all">${esc(v)}</b></div>`:'';
+      body.innerHTML=`<div style="text-align:center;padding:6px 0 4px"><div class="muted small">The client transfers this amount to the shop's account</div><div class="bigval">${money(tot)}</div></div>
+       ${bk.iban||bk.account?`<div class="bkbox">${r('Account name',bk.title)}${r('Bank',bk.bank)}${r('Account no.',bk.account)}${r('IBAN',bk.iban)}${r('SWIFT',bk.swift)}</div>`:'<div class="giftbox" style="margin:0 0 12px">Add the bank details in Settings → Company documents to show them here.</div>'}
+       <div class="fld" style="margin-top:12px"><label>Transfer reference (optional)</label><input id="ref" value="${esc(ref)}" placeholder="From the client's bank receipt"></div>
+       <p class="small muted" style="margin-top:10px;line-height:1.5">Complete the sale once you see the money arrived, or use <b>Pay later</b> and press <b>Mark as paid</b> in Orders when it arrives.</p>`;body.querySelector('#ref').oninput=e=>ref=e.target.value}
     else if(method==='split'){body.innerHTML=`<div class="grid2"><div class="fld"><label>Cash part</label><input id="cp" type="number" inputmode="decimal" value="${cashPart}" style="height:56px;font-size:20px;font-weight:700"></div><div class="fld"><label>Card part</label><input id="kp" disabled style="height:56px;font-size:20px;font-weight:700;background:var(--soft)"></div></div><div id="schg"></div>`;
       const cp=body.querySelector('#cp');const upd=()=>{cashPart=cp.value;const c=+cashPart||0;body.querySelector('#kp').value=U.r2(Math.max(0,tot-c));
         body.querySelector('#schg').innerHTML=c>tot?`<div class="change big"><small>Cash covers the total · change to give</small>${money(U.r2(c-tot))}</div>`:c>0?'':'<div class="change idle">Enter the cash part — the rest goes on the card</div>'};upd();cp.oninput=upd;if(posFine())setTimeout(()=>cp.focus(),60)}
-    else{body.innerHTML=`<div class="giftbox" style="margin:0;font-size:14px">The order is saved as <b>unpaid</b>. Collect payment on ${T.fulfil==='delivery'?'delivery':'pick-up'} and tap <b>Mark as paid</b> in Orders.</div><div class="fld" style="margin-top:14px"><label>Expected payment</label><select id="lm"><option value="cod">Cash on ${T.fulfil==='delivery'?'delivery':'pick-up'}</option><option value="card_on_delivery">Card on ${T.fulfil==='delivery'?'delivery':'pick-up'}</option><option value="link">Payment link (WhatsApp)</option></select></div>`}};
+    else{body.innerHTML=`<div class="giftbox" style="margin:0;font-size:14px">The order is saved as <b>unpaid</b>. Collect payment on ${T.fulfil==='delivery'?'delivery':'pick-up'} and tap <b>Mark as paid</b> in Orders.</div><div class="fld" style="margin-top:14px"><label>Expected payment</label><select id="lm"><option value="cod">Cash on ${T.fulfil==='delivery'?'delivery':'pick-up'}</option><option value="card_on_delivery">Card on ${T.fulfil==='delivery'?'delivery':'pick-up'}</option><option value="link">Payment link (WhatsApp)</option><option value="bank">Bank transfer</option></select></div>`}};
   draw();m.querySelector('.paytabs').onclick=e=>{const b=e.target.closest('button');if(b){method=b.dataset.m;draw()}};
   m.querySelector('#pok').onclick=async()=>{
     let pay={method,paid:true,ref,paidAt:Date.now(),paidShift:SHIFT.id};
     if(method==='cash'){const t=+tend||tot;if(t<tot){toast('Cash received is less than total');return}pay.cash=tot;pay.card=0;pay.tendered=t;pay.change=U.r2(t-tot)}
     else if(method==='card'){pay.cash=0;pay.card=tot}
+    else if(method==='bank'){pay.cash=0;pay.card=0;pay.bank=tot}
     else if(method==='split'){const given=+cashPart||0,c=Math.min(tot,given);pay.cash=c;pay.card=U.r2(tot-c);if(given>tot){pay.tendered=given;pay.change=U.r2(given-tot)}if(!pay.card)pay.method='cash';else if(!c)pay.method='card'}
     else pay={method:body.querySelector('#lm').value,paid:false};
     const btn=m.querySelector('#pok');btn.disabled=true;btn.textContent='Saving…';const D=T.details;const inst=T.fulfil==='instore';
@@ -1548,10 +1557,10 @@ async function payLink(o){
 function markPaid(o,after){
   if(!SHIFT){openShiftModal(()=>markPaid(o,after));return}
   let how='cash';const m=modal(`<div class="mh"><h3>Payment received · ${money(o.total)}</h3><button class="x" data-close>×</button></div>
-   <div class="mb"><div class="paytabs"><button data-m="cash" class="on">💵<br>Cash</button><button data-m="card">💳<br>Card</button><button data-m="other">🔗<br>Link / online</button></div><div class="small muted">Recorded in ${esc(SHIFT.cashier)}'s shift.</div></div>
+   <div class="mb"><div class="paytabs"><button data-m="cash" class="on">💵<br>Cash</button><button data-m="card">💳<br>Card</button><button data-m="bank">🏦<br>Bank transfer</button><button data-m="other">🔗<br>Link / online</button></div><div class="small muted">Recorded in ${esc(SHIFT.cashier)}'s shift.</div></div>
    <div class="mf"><button class="btn b-ok" id="mok" style="min-width:160px">Confirm payment</button></div>`);
   m.querySelector('.paytabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;how=b.dataset.m;m.querySelectorAll('.paytabs button').forEach(x=>x.classList.toggle('on',x===b))};
-  m.querySelector('#mok').onclick=async()=>{const pay=Object.assign({},o.payment,{paid:true,paidAt:Date.now(),paidShift:SHIFT.id,collectedBy:SHIFT.cashier,method:how==='other'?'link':how,cash:how==='cash'?o.total:0,card:how==='card'?o.total:0,other:how==='other'?o.total:0});
+  m.querySelector('#mok').onclick=async()=>{const pay=Object.assign({},o.payment,{paid:true,paidAt:Date.now(),paidShift:SHIFT.id,collectedBy:SHIFT.cashier,method:how==='other'?'link':how,cash:how==='cash'?o.total:0,card:how==='card'?o.total:0,bank:how==='bank'?o.total:0,other:how==='other'?o.total:0});
     await DB.patch('orders',o.id,{payment:pay});m.close();toast('Payment recorded ✓');after&&after()};
 }
 const BUSY=new Set();
@@ -1756,13 +1765,13 @@ function reportData(){
   const total=sum(o=>o.total),vat=sum(o=>o.vat),disc=sum(o=>o.discount||0),dfee=sum(o=>o.delivery||0);
   const web=os.filter(o=>o.channel==='web'),pos=os.filter(o=>o.channel==='pos');
   const paidIn=ORDERS.filter(o=>o.status!=='cancelled'&&o.payment&&o.payment.paid&&(o.payment.paidAt||o.created)>=a&&(o.payment.paidAt||o.created)<b);
-  const cash=U.r2(paidIn.reduce((x,o)=>x+(o.payment.cash||0),0)),card=U.r2(paidIn.reduce((x,o)=>x+(o.payment.card||0),0)),other=U.r2(paidIn.reduce((x,o)=>x+(o.payment.other||0),0));
+  const cash=U.r2(paidIn.reduce((x,o)=>x+(o.payment.cash||0),0)),card=U.r2(paidIn.reduce((x,o)=>x+(o.payment.card||0),0)),other=U.r2(paidIn.reduce((x,o)=>x+(o.payment.other||0),0)),bank=U.r2(paidIn.reduce((x,o)=>x+(o.payment.bank||0),0));
   const unpaid=U.r2(os.filter(o=>!o.payment.paid).reduce((x,o)=>x+o.total,0));
   const top={},cats={};os.forEach(o=>o.items.forEach(l=>{const k=l.name;const p=l.pid&&prod(l.pid);const c=p?TT.catName(p.cat):'Custom & services';
     top[k]=top[k]||{n:k,c,qty:0,kg:0,rev:0};if(l.unit==='kg')top[k].kg+=l.grams*l.qty/1000;else top[k].qty+=l.qty;top[k].rev+=U.lineTotal(l);cats[c]=U.r2((cats[c]||0)+U.lineTotal(l))}));
   const items=Object.values(top).sort((x,y)=>y.rev-x.rev);
   const byStaff={};pos.forEach(o=>{const k=o.cashier||'—';byStaff[k]=U.r2((byStaff[k]||0)+o.total)});
-  return {a,b,os,total,vat,disc,dfee,web,pos,cash,card,other,unpaid,items,cats,byStaff,label:rangeLabel(),
+  return {a,b,os,total,vat,disc,dfee,web,pos,cash,card,bank,other,unpaid,items,cats,byStaff,label:rangeLabel(),
     net:U.r2(total-vat),avg:os.length?U.r2(total/os.length):0,posT:sum(o=>o.channel==='pos'?o.total:0),webT:sum(o=>o.channel==='web'?o.total:0)}}
 /* chart: the days of the period (or the last 14 days for short periods), months for long ones */
 function reportSeries(a,b){const today=new Date();today.setHours(0,0,0,0);const end=Math.min(b,+today+DAY);
@@ -1784,7 +1793,7 @@ function renderReports(){
     <div class="card kpi"><div class="l">Website</div><div class="v">${money(R.webT)}</div><div class="s">${plural(R.web.length,'order')}${R.unpaid?' · '+money(R.unpaid)+' unpaid':''}</div></div></div>
    <div class="split" style="margin-bottom:14px"><div class="card sec"><h4>${ser.title}</h4><div class="bars ${ser.bars.length>16?'dense':''}">${ser.bars.map((d,i)=>`<div title="${money(d.v)}"><em>${d.v&&ser.bars.length<=16?Math.round(d.v):''}</em><i class="${d.hl?'today':''}" style="height:${d.v/mx*130}px"></i><span>${i%step===0||i===ser.bars.length-1?d.l:''}</span></div>`).join('')}</div></div>
     <div class="card sec"><h4>Money collected <small>${esc(R.label)}</small></h4>
-      <div class="meter"><span>💵 Cash</span><b>${money(R.cash)}</b></div><div class="meter"><span>💳 Card</span><b>${money(R.card)}</b></div><div class="meter"><span>🔗 Link / online</span><b>${money(R.other)}</b></div>
+      <div class="meter"><span>💵 Cash</span><b>${money(R.cash)}</b></div><div class="meter"><span>💳 Card</span><b>${money(R.card)}</b></div><div class="meter"><span>🏦 Bank transfer</span><b>${money(R.bank)}</b></div><div class="meter"><span>🔗 Link / online</span><b>${money(R.other)}</b></div>
       <div class="meter"><span>⏳ Still unpaid</span><b style="color:var(--warn)">${money(R.unpaid)}</b></div><div class="meter"><span>🚚 Delivery fees</span><b>${money(R.dfee)}</b></div><div class="meter"><span>Net sales (excl. VAT)</span><b>${money(R.net)}</b></div></div></div>
    <div class="split"><div class="card sec"><h4>Best sellers <small>${R.items.length?plural(R.items.length,'product')+' sold':''}</small></h4>${R.items.length?R.items.slice(0,10).map(t=>`<div class="meter"><span>${esc(t.n)} <span class="small muted">${t.kg?U.r2(t.kg)+' kg':''}${t.kg&&t.qty?' + ':''}${t.qty?t.qty+' pcs':''}</span></span><b>${money(U.r2(t.rev))}</b></div>`).join(''):'<div class="muted small">No sales in this period</div>'}</div>
     <div style="display:grid;gap:14px;align-content:start;min-width:0"><div class="card sec"><h4>By category</h4>${Object.keys(R.cats).length?Object.keys(R.cats).sort((x,y)=>R.cats[y]-R.cats[x]).map(k=>`<div class="cbar"><div class="meter"><span>${esc(k)}</span><b>${money(R.cats[k])}</b></div><i style="width:${Math.max(2,R.cats[k]/catMax*100)}%"></i></div>`).join(''):'<div class="muted small">No sales in this period</div>'}</div>
@@ -1805,7 +1814,7 @@ function reportA4(R){const row=(k,v,b)=>`<div class="${b?'b':''}"><span>${k}</sp
   return `<div class="inv4 rep"><div class="top"><img src="img/logo-burgundy.png" alt="The Touch"><div><h1>Sales report</h1><div class="no">${esc(R.label)}</div></div></div>
    <div class="rk"><div><div class="lb">Total sales</div><b>${money(R.total)}</b><small>${plural(R.os.length,'order')}</small></div><div><div class="lb">Net (excl. VAT)</div><b>${money(R.net)}</b><small>VAT ${money(R.vat)}</small></div>
     <div><div class="lb">Boutique</div><b>${money(R.posT)}</b><small>${plural(R.pos.length,'order')}</small></div><div><div class="lb">Website</div><b>${money(R.webT)}</b><small>${plural(R.web.length,'order')}</small></div></div>
-   <div class="r2"><div><div class="lb">Money collected</div>${row('Cash',money(R.cash))}${row('Card',money(R.card))}${row('Link / online',money(R.other))}${row('Still unpaid',money(R.unpaid))}${row('Delivery fees',money(R.dfee))}${row('Discounts given',money(R.disc))}${row('Average ticket',money(R.avg),1)}</div>
+   <div class="r2"><div><div class="lb">Money collected</div>${row('Cash',money(R.cash))}${row('Card',money(R.card))}${row('Bank transfer',money(R.bank))}${row('Link / online',money(R.other))}${row('Still unpaid',money(R.unpaid))}${row('Delivery fees',money(R.dfee))}${row('Discounts given',money(R.disc))}${row('Average ticket',money(R.avg),1)}</div>
     <div><div class="lb">By category</div>${Object.keys(R.cats).sort((x,y)=>R.cats[y]-R.cats[x]).map(k=>row(esc(k),money(R.cats[k]))).join('')||'<div>—</div>'}
      ${Object.keys(R.byStaff).length?`<div class="lb" style="margin-top:5mm">Boutique sales by staff</div>${Object.keys(R.byStaff).sort((x,y)=>R.byStaff[y]-R.byStaff[x]).map(k=>row(esc(k),money(R.byStaff[k]))).join('')}`:''}</div></div>
    <table><thead><tr><th>Product</th><th>Category</th><th class="r">Sold</th><th class="r">Revenue</th></tr></thead><tbody>${R.items.map(t=>`<tr><td><b>${esc(t.n)}</b></td><td>${esc(t.c)}</td><td class="r">${[t.kg?U.r2(t.kg)+' kg':'',t.qty?t.qty+' pcs':''].filter(Boolean).join(' + ')}</td><td class="r">${money(U.r2(t.rev))}</td></tr>`).join('')||'<tr><td colspan="4">No sales in this period</td></tr>'}</tbody></table>

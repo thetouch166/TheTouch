@@ -84,7 +84,7 @@ with sync_playwright() as pw:
 
     # 4. checkout still works and has its new summary
     w.goto(B + '/p/' + prods[0]['id']); w.wait_for_timeout(1200); w.click('#add'); w.wait_for_timeout(400); w.goto(B + '/checkout'); w.wait_for_selector('#place')
-    check('checkout: heading, summary with trust notes, both hand-over choices', w.inner_text('.cohead h1') == 'Checkout' and w.locator('.cotrust li').count() == 3 and w.locator('#mode button').count() == 2 and 'AED' in w.inner_text('#sumTot'))
+    check('checkout: heading, summary with trust notes, both hand-over choices', w.inner_text('.cohead h1') == 'Checkout' and w.locator('.cotrust li').count() >= 2 and w.locator('#mode button').count() == 2 and 'AED' in w.inner_text('#sumTot'))
     w.click('#mode button[data-m=pickup]'); w.wait_for_timeout(200); check('pick-up removes the delivery fee', 'Complimentary' in w.inner_text('#sumTot'))
     w.screenshot(path=out + '/site-checkout.png', full_page=True)
     m = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True).new_page(); m.on('pageerror', lambda e: errs.append('phone: ' + str(e)[:200]))
