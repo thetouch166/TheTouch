@@ -890,7 +890,7 @@ body.sbar-on .toast{bottom:96px}
         <form class="news" onsubmit="event.preventDefault();subscribe(this)"><input type="email" required maxlength="120" placeholder="Your email" aria-label="Your email for the newsletter"><button>Join</button></form>
       </div>
     </div>
-    <div class="fbot"><span>© <span id="yr"></span> The Touch Chocolates · Abu Dhabi, UAE · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/refunds">Refunds &amp; Returns</a></span><span>Prices in AED, inclusive of 5% VAT · <a href="/admin.html" style="opacity:.6">Staff</a></span></div>
+    <div class="fbot"><span>© <span id="yr"></span> The Touch Chocolates · Abu Dhabi, UAE · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/refunds">Refunds &amp; Returns</a></span><span><span id="vatNote">Prices in AED</span> · <a href="/admin.html" style="opacity:.6">Staff</a></span></div>
   </div>
 </footer>
 
@@ -1129,7 +1129,7 @@ function pageProduct(id){
       <div class="info">
         <span class="eyebrow">${TT.catName(p.cat)}</span>
         <h1 class="h2">${U.esc(p.name)}</h1><div class="ar">${U.esc(p.ar||'')}</div>
-        <div class="price" id="pp"></div><div class="vat">${kg?money(p.price)+' per kg · ':''}Inclusive of VAT</div>
+        <div class="price" id="pp"></div><div class="vat">${[kg?money(p.price)+' per kg':'',TT.vatOn()?'Inclusive of VAT':''].filter(Boolean).join(' · ')}</div>
         <p class="desc">${U.esc(p.desc||'')}</p>
         ${kg?`<div class="opt-l">Choose weight</div><div class="opts" id="wopts">${[250,500,1000].map(g=>`<button class="opt ${g===grams?'on':''}" data-g="${g}">${g>=1000?'1 kg':g+' g'}</button>`).join('')}</div>`:''}
         <div class="buy">
@@ -1176,7 +1176,7 @@ function renderCart(){if(typeof PRODUCTS!=='undefined'&&PRODUCTS.length)syncCart
      <div><div class="p">${money(U.lineTotal(i))}</div><button class="rm" onclick="Cart.set('${i.k}',0)">Remove</button></div></div>`).join('')}</div>
    <div class="cart-foot"><div class="r t"><span>Subtotal <small style="font-weight:400;color:var(--mute);font-size:12px">(${Cart.count()} ${Cart.count()===1?'item':'items'})</small></span><span>${money(sub)}</span></div>
      <a class="btn btn-dark btn-block" href="/checkout" onclick="closeDrawers()">Secure checkout</a><button class="cont" onclick="closeDrawers()">Continue shopping</button>
-     <p style="font-size:11px;color:var(--mute);text-align:center;margin-top:10px">Delivery &amp; gift message at checkout · Prices incl. VAT</p></div>`;
+     <p style="font-size:11px;color:var(--mute);text-align:center;margin-top:10px">Delivery &amp; gift message at checkout${TT.vatOn()?' · Prices incl. VAT':''}</p></div>`;
 }
 
 const payName=(k,mode)=>mode==='pickup'&&k==='cod'?'Cash at pick-up':mode==='pickup'&&k==='card_on_delivery'?'Card at pick-up':TT.payLabel(k);
@@ -1234,10 +1234,10 @@ function pageCheckout(){syncCart();
   </div>
   <div class="copay" id="copay"><div><small>Total</small><b id="cpTot"></b></div><button type="button" class="btn btn-dark" id="place2">${placeLabel()}</button></div></div>`;
   const f=$('#cof');
-  const tot=()=>{const sub=Cart.subtotal();const del=mode==='pickup'?0:TT.deliveryFee(f.emirate.value,sub);const t=U.r2(sub+del);return{sub,del,t,vat:U.vatPart(t,S.vatRate)}};
+  const tot=()=>{const sub=Cart.subtotal();const del=mode==='pickup'?0:TT.deliveryFee(f.emirate.value,sub);const t=U.r2(sub+del);return{sub,del,t,vat:TT.vatOf(t)}};
   const draw=()=>{const x=tot();
     $('#sumItems').innerHTML=Cart.items.map(i=>`<div class="li"><img src="${U.esc(i.img)}" alt=""><div>${U.esc(i.name)}${i.box?'<small>'+U.esc(boxShort(i))+'</small>':''}<small>${i.unit==='kg'?U.qtyLabel(i)+' × ':'× '}${i.qty}</small></div><div>${money(U.lineTotal(i))}</div></div>`).join('');
-    $('#sumTot').innerHTML=`<div class="r"><span>Subtotal</span><span>${money(x.sub)}</span></div><div class="r"><span>${mode==='pickup'?'Boutique pick-up':'Delivery'}</span><span>${x.del?money(x.del):'Complimentary'}</span></div><div class="r t"><span>Total</span><span>${money(x.t)}</span></div><div class="r v"><span>Includes VAT (${S.vatRate}%)</span><span>${money(x.vat)}</span></div>`;
+    $('#sumTot').innerHTML=`<div class="r"><span>Subtotal</span><span>${money(x.sub)}</span></div><div class="r"><span>${mode==='pickup'?'Boutique pick-up':'Delivery'}</span><span>${x.del?money(x.del):'Complimentary'}</span></div><div class="r t"><span>Total</span><span>${money(x.t)}</span></div>${x.vat?`<div class="r v"><span>Includes VAT (${S.vatRate}%)</span><span>${money(x.vat)}</span></div>`:''}`;
     const n=Cart.count();$('#sumMini').textContent=money(x.t);$('#cpTot').textContent=money(x.t);$('#sumCount').textContent=n+(n===1?' item':' items')};
   draw();
   // phone: the summary folds, the total and the button stay at the bottom until the real button is on screen
@@ -1308,7 +1308,7 @@ function waOrderText(o){
   L.push(line);
   if(o.items.length>1||o.delivery)L.push('Subtotal: '+money(o.subtotal));
   if(o.fulfil!=='pickup')L.push('Delivery: '+(o.delivery?money(o.delivery):'Complimentary'));
-  L.push('*Total: '+money(o.total)+'*  _(VAT included)_','Payment: '+payName(o.payment.method,o.fulfil)+(o.payment.paid?' — paid ✓':''),'');
+  L.push('*Total: '+money(o.total)+'*'+(TT.vatOn()&&o.vat>0?'  _(VAT included)_':''),'Payment: '+payName(o.payment.method,o.fulfil)+(o.payment.paid?' — paid ✓':''),'');
   if(o.fulfil==='pickup')L.push('🛍️ *Boutique pick-up*');else L.push('🚚 *Delivery*',[o.address,o.area,o.emirate].filter(Boolean).join(', '));
   L.push('🗓️ '+[fmtDay(o.date),o.slot].filter(Boolean).join(' · '),'','👤 '+o.customer.name,'📱 '+o.customer.phone);
   if(o.gift&&o.gift.msg)L.push('🎁 Gift message'+(o.gift.to?' for '+o.gift.to:'')+': “'+o.gift.msg+'”');
@@ -1327,7 +1327,7 @@ function invoiceHTML(o,receipt){if(o.company&&o.company.name)return TT.docHTML(r
     <div><small>${o.fulfil==='pickup'?'Boutique pick-up':o.fulfil==='delivery'?'Delivery':'Order'}</small>${[where,when].filter(Boolean).join('<br>')||'—'}</div></div>
    <table><thead><tr><th>Description</th><th class="c">Qty</th><th class="r">Amount</th></tr></thead><tbody>${o.items.map(i=>`<tr><td>${U.esc(i.name)}${i.box?'<i>'+U.esc(U.boxText(i))+'</i>':''}<i>${money(i.price)}${i.unit==='kg'?' / kg':' each'}${i.disc?' · less '+money(i.disc):''}</i></td><td class="c">${i.unit==='kg'?U.qtyLabel(i)+(i.qty>1?' × '+i.qty:''):i.qty}</td><td class="r">${money(U.lineTotal(i))}</td></tr>`).join('')}</tbody></table>
    <div class="tw"><span class="ipay ${cancelled?'off':p.paid?'paid':''}">${cancelled?'Cancelled':p.paid?'Paid · '+U.esc(payName(p.method,o.fulfil)):o.canPay?'Awaiting payment':'Awaiting payment · '+U.esc(payName(p.method,o.fulfil))}</span>
-    <div class="tot">${row('Subtotal',money(o.subtotal))}${o.discount?row('Discount','− '+money(o.discount)):''}${o.fulfil==='delivery'?row('Delivery',o.delivery?money(o.delivery):'Complimentary'):''}${row('Net (excl. VAT)',money(U.r2(o.total-o.vat)))}${row('VAT '+S.vatRate+'%',money(o.vat))}<div class="g"><span>Total</span><span>${money(o.total)}</span></div></div></div>
+    <div class="tot">${row('Subtotal',money(o.subtotal))}${o.discount?row('Discount','− '+money(o.discount)):''}${o.fulfil==='delivery'?row('Delivery',o.delivery?money(o.delivery):'Complimentary'):''}${TT.vatOn()&&o.vat>0?row('Net (excl. VAT)',money(U.r2(o.total-o.vat)))+row('VAT '+S.vatRate+'%',money(o.vat)):''}<div class="g"><span>Total</span><span>${money(o.total)}</span></div></div></div>
    ${receipt&&p.paid?`<div class="rcp"><div><small>Amount received</small><b>${money(o.total)}</b></div><div><small>Date</small>${p.paidAt?dmy(p.paidAt):'—'}</div><div><small>Method</small>${U.esc(payName(p.method,o.fulfil))}</div><div><small>Reference</small>${U.esc(o.paidRef||p.ref||'—')}</div></div>`:''}
    <div class="ft"><em>${U.esc(S.receiptFooter||'Thank you for choosing The Touch')}</em>thetouchchocolate.com${S.instagram?' · @'+U.esc(S.instagram):''}</div></div>`}
 /* a company's quotation, as the company sees it on /quote/<no>?k=<key> */
@@ -1344,7 +1344,7 @@ async function pageQuote(no){
     const box=!q?'':s==='sent'?(st.decline?`<div class="qbox"><h3>Decline this quotation?</h3><p>Tell us what we should change and we will send you a new one.</p>
         <div class="fld"><label for="qdWhy">Reason (optional)</label><textarea id="qdWhy" maxlength="600"></textarea></div>
         <button class="btn btn-dark" id="qdGo">Decline quotation</button><div class="alt"><button id="qdBack">Back</button></div></div>`
-      :`<div class="qbox"><h3>Approve this quotation</h3><p>Total <b>${money(q.total)}</b> (VAT included)${q.validUntil?' · valid until '+U.esc(fmtDay(q.validUntil)):''}.<br>After your approval we send you the invoice.</p>
+      :`<div class="qbox"><h3>Approve this quotation</h3><p>Total <b>${money(q.total)}</b>${TT.vatOn()&&q.vat>0?' (VAT included)':''}${q.validUntil?' · valid until '+U.esc(fmtDay(q.validUntil)):''}.<br>After your approval we send you the invoice.</p>
         <div class="g2"><div class="fld"><label for="qaName">Your full name</label><input id="qaName" maxlength="120" autocomplete="name"></div><div class="fld"><label for="qaPo">PO number (optional)</label><input id="qaPo" maxlength="60"></div></div>
         <div class="fld"><label for="qaNote">Note for us (optional)</label><textarea id="qaNote" maxlength="600"></textarea></div>
         <button class="btn btn-dark" id="qaGo">Approve quotation</button>
@@ -1705,7 +1705,7 @@ function pageLegal(kind){
     <h2>Allergens</h2>
     <p>Our products contain milk and nuts and may contain traces of gluten and soy. They are prepared where nuts are handled. If you or the recipient have an allergy, please tell us before you order.</p>
     <h2>Prices</h2>
-    <p>Prices are in UAE dirhams (AED) and include 5% VAT. Delivery fees are shown at checkout before you confirm. Prices may change, but never for an order we have already confirmed. If a price is shown incorrectly by obvious mistake, we will contact you and you may cancel for a full refund.</p>
+    <p>Prices are in UAE dirhams (AED)${TT.vatOn()?' and include '+S.vatRate+'% VAT':''}. Delivery fees are shown at checkout before you confirm. Prices may change, but never for an order we have already confirmed. If a price is shown incorrectly by obvious mistake, we will contact you and you may cancel for a full refund.</p>
     <h2>Placing an order</h2>
     <p>Your order is a request to buy. It becomes a confirmed order when we confirm it with you by WhatsApp, phone or email. We may decline an order, for example if an item is out of stock, we cannot deliver to the address, or details are missing or incorrect.</p>
     <h2>Payment</h2>
@@ -1841,6 +1841,7 @@ addEventListener('popstate',route);addEventListener('hashchange',()=>{if(FILE||/
   await TT.boot();S=TT.settings;PRODUCTS=TT.products;
   $('#ann').textContent=S.announcement||'';
   $('#yr').textContent=new Date().getFullYear();
+  $('#vatNote').textContent='Prices in AED'+(TT.vatOn()?', inclusive of '+S.vatRate+'% VAT':'');   // VAT only with a VAT number (TRN) in Settings
   $('#waFloat').href=waLink('Hello The Touch');
   const c=`<li>${U.esc(S.address)}</li><li><a href="tel:${S.phone.replace(/\s/g,'')}">${U.esc(S.phone)}</a></li><li><a target="_blank" rel="noopener" href="https://instagram.com/${S.instagram}">@${U.esc(S.instagram)}</a></li>`;
   $('#fContact').innerHTML=c;$('#menuContact').innerHTML=`${U.esc(S.address)}<br><a href="tel:${S.phone.replace(/\s/g,'')}">${U.esc(S.phone)}</a><br><a target="_blank" rel="noopener" href="https://instagram.com/${S.instagram}">@${U.esc(S.instagram)}</a>`;

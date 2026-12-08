@@ -43,7 +43,7 @@ with sync_playwright() as pw:
     last = pg.evaluate("JSON.parse(sessionStorage.tt_last)"); made.append(last['id']); no, key = last['no'], last.get('key', '')
     check('order page address carries the private key', ('k=' + key) in pg.url and len(key) >= 16, pg.url.split('/order/')[-1])
     inv = pg.inner_text('#invc')
-    check('invoice shows number, client, item, total and payment state', no in inv and 'Link Tester' in inv and 'Kunafah' in inv and 'AWAITING PAYMENT' in inv.upper() and 'VAT' in inv, inv.replace('\n', ' | ')[:230])
+    check('invoice shows number, client, item, total and payment state', no in inv and 'Link Tester' in inv and 'Kunafah' in inv and 'AWAITING PAYMENT' in inv.upper(), inv.replace('\n', ' | ')[:230])
     check('no card payment offered on a cash order', pg.locator('#payNow').count() == 0 and 'received' in pg.inner_text('#okH').lower(), pg.inner_text('#okH'))
     wa = urllib.parse.unquote(pg.get_attribute('#waBtn', 'href').split('text=')[1])
     check('WhatsApp message: branded, bold total, order link', '*THE TOUCH*' in wa and ('*' + no + '*') in wa and '*Total:' in wa and ('/order/' + no + '?k=' + key) in wa and 'Gold ribbon please' in wa, wa.replace('\n', ' / ')[:300])

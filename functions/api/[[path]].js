@@ -526,7 +526,7 @@ async function settle(ctx, db, session, url) {
       const s = (await getDoc(db, 'settings', 'main')) || {}; const paid = Object.assign({}, o, { payment: pay });
       await send(ctx.env, { to: [c.email.trim()], subject: `Payment received — order ${o.no} — The Touch`, reply_to: okEmail(s.email) ? s.email : undefined,
         html: frame(`<div style="font-family:Georgia,serif;font-size:24px;margin-bottom:8px">Payment received${c.name ? ', ' + H(String(c.name).split(' ')[0]) : ''}</div>
-<p style="font-size:14px;line-height:1.7;margin:0 0 20px;color:#5a4a3f">Thank you. We have received your card payment of <b>${AED(o.total)}</b> for order <b>${H(o.no)}</b>.</p>${orderTable(paid)}${orderFacts(paid)}${KEY.test(o.key || '') ? mailBtn(siteOf(ctx.env, url) + '/order/' + o.no + '?k=' + o.key, 'VIEW YOUR INVOICE') : ''}`, s) });
+<p style="font-size:14px;line-height:1.7;margin:0 0 20px;color:#5a4a3f">Thank you. We have received your card payment of <b>${AED(o.total)}</b> for order <b>${H(o.no)}</b>.</p>${orderTable(paid, s)}${orderFacts(paid)}${KEY.test(o.key || '') ? mailBtn(siteOf(ctx.env, url) + '/order/' + o.no + '?k=' + o.key, 'VIEW YOUR INVOICE') : ''}`, s) });
     })().catch(() => { }));
     ctx.waitUntil(sendShop(ctx.env, { to: [ctx.env.SHOP_EMAIL], reply_to: okEmail(c.email) ? c.email.trim() : undefined, subject: `Payment received · ${o.no} · ${AED(o.total)}`,
       html: frame(`<div style="font-family:Georgia,serif;font-size:22px;margin-bottom:8px">Payment received</div><p style="font-size:14px;line-height:1.7;margin:0 0 6px;color:#5a4a3f">Order <b>${H(o.no)}</b> was paid online by card: <b>${AED(o.total)}</b>.</p><p style="font-size:14px;line-height:1.7;margin:0;color:#5a4a3f">${H(c.name || '')} · ${H(c.phone || '')}</p><p style="margin:26px 0 0;text-align:center"><a href="${H(origin)}/admin.html" style="display:inline-block;background:#1a1412;color:#d9b77e;text-decoration:none;padding:13px 26px;font-size:13px;letter-spacing:2px">OPEN THE ORDER</a></p>`, {}) }).catch(() => { }));
@@ -694,7 +694,7 @@ function customerMail(d, s, site) {
   const page = KEY.test(d.key || '') ? site + '/order/' + d.no + '?k=' + d.key : '';
   const due = p.method === 'card_online' && !p.paid;
   return frame(`<div style="font-family:Georgia,serif;font-size:24px;margin-bottom:8px">Thank you${c.name ? ', ' + H(String(c.name).split(' ')[0]) : ''}</div>
-<p style="font-size:14px;line-height:1.7;margin:0 0 20px;color:#5a4a3f">We have received your order <b>${H(d.no)}</b>. ${due ? 'It is confirmed as soon as your card payment is complete.' : 'Our concierge will confirm it with you shortly on WhatsApp.'}</p>${orderTable(d)}${orderFacts(d)}${page ? mailBtn(page, due ? 'COMPLETE YOUR PAYMENT' : 'VIEW YOUR ORDER &amp; INVOICE') : ''}${wa ? `<p style="margin:16px 0 0;text-align:center;font-size:13px"><a href="https://wa.me/${wa}?text=${encodeURIComponent('Hello, about my order ' + d.no)}" style="color:#9c6036">Message us on WhatsApp</a></p>` : ''}`, s);
+<p style="font-size:14px;line-height:1.7;margin:0 0 20px;color:#5a4a3f">We have received your order <b>${H(d.no)}</b>. ${due ? 'It is confirmed as soon as your card payment is complete.' : 'Our concierge will confirm it with you shortly on WhatsApp.'}</p>${orderTable(d, s)}${orderFacts(d)}${page ? mailBtn(page, due ? 'COMPLETE YOUR PAYMENT' : 'VIEW YOUR ORDER &amp; INVOICE') : ''}${wa ? `<p style="margin:16px 0 0;text-align:center;font-size:13px"><a href="https://wa.me/${wa}?text=${encodeURIComponent('Hello, about my order ' + d.no)}" style="color:#9c6036">Message us on WhatsApp</a></p>` : ''}`, s);
 }
 /* boutique inbox (SHOP_EMAIL = orders@, read in Google Workspace): Resend when its key is set, otherwise the Cloudflare mail worker */
 async function sendShop(env, msg) {
@@ -718,11 +718,11 @@ function frame(inner, s) {
 <tr><td style="padding:18px 30px;border-top:1px solid #eee3d3;font-size:12px;color:#8a7766;text-align:center">${H(s.phone || '')}${s.instagram ? ' · @' + H(s.instagram) : ''}<br>${H(s.address || 'Abu Dhabi, United Arab Emirates')}</td></tr>
 </table></td></tr></table></body></html>`;
 }
-function orderTable(o) {
+function orderTable(o, s) {   // s = shop settings: the VAT line only for a VAT-registered shop (a VAT number in Settings)
   const rows = (o.items || []).map(l => `<tr><td style="padding:8px 0;border-bottom:1px solid #f0e7da">${H(l.name)}${boxText(l) ? `<div style="font-size:12px;color:#8a7766">${H(boxText(l))}</div>` : ''}<div style="font-size:12px;color:#8a7766">${H(qtyLabel(l))}</div></td><td align="right" style="padding:8px 0;border-bottom:1px solid #f0e7da;white-space:nowrap">${AED(lineTotal(l))}</td></tr>`).join('');
   const t = (k, v, b) => `<tr><td style="padding:4px 0;${b ? 'font-weight:bold;font-size:16px' : 'color:#6d5a4c'}">${k}</td><td align="right" style="padding:4px 0;${b ? 'font-weight:bold;font-size:16px' : ''}">${v}</td></tr>`;
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">${rows}</table>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;margin-top:10px">${t('Subtotal', AED(o.subtotal))}${o.discount ? t('Discount', '−' + AED(o.discount)) : ''}${o.fulfil === 'delivery' ? t('Delivery', o.delivery ? AED(o.delivery) : 'Complimentary') : ''}${t('Total', AED(o.total), 1)}${t('Includes VAT', AED(o.vat))}</table>`;
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;margin-top:10px">${t('Subtotal', AED(o.subtotal))}${o.discount ? t('Discount', '−' + AED(o.discount)) : ''}${o.fulfil === 'delivery' ? t('Delivery', o.delivery ? AED(o.delivery) : 'Complimentary') : ''}${t('Total', AED(o.total), 1)}${s && String(s.trn || '').trim() && Number(s.vatRate) > 0 && Number(o.vat) > 0 ? t('Includes VAT', AED(o.vat)) : ''}</table>`;
 }
 function orderFacts(o) {
   const f = (k, v) => v ? `<tr><td style="padding:3px 14px 3px 0;color:#8a7766;vertical-align:top;white-space:nowrap">${k}</td><td style="padding:3px 0">${v}</td></tr>` : '';
@@ -744,7 +744,7 @@ async function notify(env, db, col, d, url) {
     const c = d.customer || {};
     if (okEmail(shop)) jobs.push(sendShop(env, {
       to: [shop], subject: `New web order ${d.no} · ${c.name || ''} · ${AED(d.total)}`, reply_to: okEmail(c.email) ? c.email.trim() : undefined,
-      html: frame(`<div style="font-family:Georgia,serif;font-size:22px;margin-bottom:6px">New website order</div><div style="color:#8a7766;font-size:13px;margin-bottom:18px">Confirm it with the client on WhatsApp, then move it on the Orders board.</div>${orderTable(d)}${orderFacts(d)}${btn(origin + '/admin.html', 'OPEN THE ADMIN')}`, s)
+      html: frame(`<div style="font-family:Georgia,serif;font-size:22px;margin-bottom:6px">New website order</div><div style="color:#8a7766;font-size:13px;margin-bottom:18px">Confirm it with the client on WhatsApp, then move it on the Orders board.</div>${orderTable(d, s)}${orderFacts(d)}${btn(origin + '/admin.html', 'OPEN THE ADMIN')}`, s)
     }));
     if (okEmail(c.email)) jobs.push(send(env, { to: [c.email.trim()], subject: `Your order ${d.no} — The Touch`, reply_to: reply, html: customerMail(d, s, siteOf(env, url)) }));
   }

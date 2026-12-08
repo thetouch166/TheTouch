@@ -658,6 +658,7 @@ table.t tr:hover td{background:var(--soft2)}
 'use strict';
 const {DB,U}=TT;const $=s=>document.querySelector(s);const $$=s=>[...document.querySelectorAll(s)];
 let S,PRODUCTS=[],ORDERS=[],ENQ=[],VIEW='pos';
+const vatOn=()=>TT.vatOn(S),vatShow=o=>vatOn()&&Number(o&&o.vat)>0;   // VAT lines only for a VAT-registered shop (VAT number in Settings)
 const money=n=>U.money(n,S.currency);const esc=U.esc;
 const SLOTS=['10:00 – 13:00','13:00 – 16:00','16:00 – 19:00','19:00 – 22:00'];
 const PRESETS=[['Gift wrapping',15],['Ribbon & card message',10],['Crystal tray arrangement',650],['Acrylic tray arrangement',450],['Favour boxes (per box)',25],['Custom-branded box',120]];
@@ -762,7 +763,7 @@ const AR={
  'Wedding, corporate and celebration enquiries from the website appear here.':'تظهر هنا طلبات الأعراس والشركات والاحتفالات من الموقع.','Wedding':'زفاف','Corporate gala':'حفل شركة',
  // settings
  'Display':'العرض','This device only · saved instantly':'لهذا الجهاز فقط · يُحفظ فوراً','Theme':'المظهر','Light':'فاتح','Dark':'داكن','Automatic':'تلقائي','Language':'اللغة','Store name':'اسم المتجر','Phone':'الهاتف',
- 'WhatsApp number for orders (e.g. 9715…)':'رقم واتساب للطلبات (مثال 9715…)','Instagram':'إنستغرام','VAT TRN (printed on receipts)':'الرقم الضريبي (يُطبع على الإيصالات)','Address':'العنوان','VAT %':'ضريبة القيمة المضافة %','Website announcement bar':'شريط إعلان الموقع',
+ 'WhatsApp number for orders (e.g. 9715…)':'رقم واتساب للطلبات (مثال 9715…)','Instagram':'إنستغرام','VAT number (TRN)':'الرقم الضريبي (TRN)','Leave empty while the shop is not registered for VAT: then the website, receipts and invoices show no VAT. Type the number once you are registered and VAT appears everywhere.':'اتركه فارغاً ما دام المتجر غير مسجّل في ضريبة القيمة المضافة: عندها لا يظهر أي ضريبة في الموقع والإيصالات والفواتير. اكتب الرقم بعد التسجيل فتظهر الضريبة في كل مكان.','Average sale':'متوسط البيع','per order':'لكل طلب','Address':'العنوان','VAT % (only used with a VAT number)':'نسبة الضريبة % (تُستخدم فقط مع الرقم الضريبي)','Website announcement bar':'شريط إعلان الموقع',
  'Receipt footer':'تذييل الإيصال','Free delivery over (AED)':'توصيل مجاني فوق (درهم)','Same-day cut-off (hour)':'آخر موعد لنفس اليوم (ساعة)','Online payment options':'خيارات الدفع أونلاين','Security':'الأمان','Admin PIN (4 digits)':'رمز الإدارة (4 أرقام)',
  'Data & connection':'البيانات والاتصال','Mode:':'الوضع:','Backup':'نسخة احتياطية','Restore':'استعادة','Reset demo data':'إعادة ضبط البيانات التجريبية','Test order alert':'تجربة تنبيه الطلب','All changes saved':'تم حفظ كل التغييرات','Unsaved changes':'تغييرات غير محفوظة','Save settings':'حفظ الإعدادات',
  'OFFLINE — data stays in this browser. Website orders from customers\' phones reach this screen only after Live mode is connected (see SETUP.md).':'غير متصل — البيانات محفوظة في هذا المتصفح فقط. تصل طلبات الموقع إلى هذه الشاشة بعد تفعيل الوضع المتصل.',
@@ -981,7 +982,7 @@ function showAlert(test){
 }
 function sampleOrder(){const p=PRODUCTS.find(x=>x.active!==false&&x.web!==false&&x.unit!=='kg')||{id:'',name:'Assorted Signature Box',price:315};
   return TT.cleanOrder({id:'test',no:'W-TEST',channel:'web',status:'new',created:Date.now(),customer:{name:'Test client',phone:'050 123 4567'},fulfil:'pickup',date:todayISO(),slot:'16:00 – 19:00',notes:'This is only a test — nothing was ordered.',
-    items:[{pid:p.id,name:p.name,unit:'pc',price:+p.price||0,qty:1}],subtotal:+p.price||0,discount:0,delivery:0,total:+p.price||0,vat:U.vatPart(+p.price||0,S.vatRate),payment:{method:'cod',paid:false}})}
+    items:[{pid:p.id,name:p.name,unit:'pc',price:+p.price||0,qty:1}],subtotal:+p.price||0,discount:0,delivery:0,total:+p.price||0,vat:TT.vatOf(+p.price||0,S),payment:{method:'cod',paid:false}})}
 
 /* =================== router =================== */
 const TITLES={home:'Good day',pos:'Point of Sale',orders:'Orders',products:'Products & Stock',reports:'Reports',customers:'Clients',events:'Enquiries & Messages',quotes:'Quotations',myo:'Make your own box',settings:'Settings'};
@@ -1160,7 +1161,7 @@ function drawTicket(flash){
      <div class="r"><span>Subtotal</span><span>${money(sub)}</span></div>
      ${d?`<div class="r" style="color:var(--ok)"><span>Discount ${T.discount.type==='pct'?T.discount.value+'%':''}</span><span>−${money(d)}</span></div>`:''}
      ${T.fulfil==='delivery'?`<div class="r"><span>Delivery</span><span>${fee?money(fee):'Free'}</span></div>`:''}
-     <div class="r"><span>VAT included (${S.vatRate}%)</span><span>${money(U.vatPart(tot,S.vatRate))}</span></div>
+     ${vatOn()?`<div class="r"><span>VAT included (${S.vatRate}%)</span><span>${money(TT.vatOf(tot,S))}</span></div>`:''}
      <div class="r tot"><span>Total</span><span>${money(tot)}</span></div>
      <div class="tactions"><button class="btn b-line" id="discBtn" ${n?'':'disabled'}>${T.discount.value?'Discount ✓':'Discount'}</button><button class="btn b-line" id="holdBtn" ${n?'':'disabled'}>Hold</button><button class="btn b-bad" id="clrBtn" ${n?'':'disabled'}>Clear</button></div>
      <button class="paybtn" id="payBtn" ${n?'':'disabled'}><span>${T.fulfil==='instore'?'Charge':'Take order'}</span><span>${money(tot)}</span></button>
@@ -1302,7 +1303,7 @@ function payModal(){
       fulfil:T.fulfil,emirate:T.fulfil==='delivery'?D.emirate:'',area:T.fulfil==='delivery'?D.area:'',address:T.fulfil==='delivery'?D.address:'',date:inst?'':D.date,slot:inst?'':D.slot,
       gift:{to:D.giftTo||'',phone:D.giftPhone||'',msg:D.giftMsg||''},
       items:T.lines.map(l=>({pid:l.pid,name:l.name,unit:l.unit,price:l.price,grams:l.grams,qty:l.qty,disc:l.disc||0})),
-      subtotal:tSub(),discount:tDisc(),delivery:tFee(),total:tot,vat:U.vatPart(tot,S.vatRate),payment:pay,stockApplied:true,notes:T.note||'',cashier:SHIFT.cashier,shiftId:SHIFT.id};
+      subtotal:tSub(),discount:tDisc(),delivery:tFee(),total:tot,vat:TT.vatOf(tot,S),payment:pay,stockApplied:true,notes:T.note||'',cashier:SHIFT.cashier,shiftId:SHIFT.id};
     try{await DB.put('orders',o);await applyStock(o,-1)}catch(e){console.error(e);toast('Could not save — check connection');btn.disabled=false;btn.textContent='Try again';return}
     T=newTicket();saveT();drawTicket();drawTiles();$('#ticket')&&$('#ticket').classList.remove('open');m.close();doneModal(o)};
 }
@@ -1330,8 +1331,8 @@ function receiptHTML(o){
    <div class="row"><span>Subtotal</span><span>${o.subtotal.toFixed(2)}</span></div>
    ${o.discount?`<div class="row"><span>Discount</span><span>-${o.discount.toFixed(2)}</span></div>`:''}
    ${o.delivery?`<div class="row"><span>Delivery</span><span>${o.delivery.toFixed(2)}</span></div>`:''}
-   <div class="row"><span>Net (excl. VAT)</span><span>${U.r2(o.total-o.vat).toFixed(2)}</span></div>
-   <div class="row"><span>VAT ${S.vatRate}%</span><span>${o.vat.toFixed(2)}</span></div>
+   ${vatShow(o)?`<div class="row"><span>Net (excl. VAT)</span><span>${U.r2(o.total-o.vat).toFixed(2)}</span></div>
+   <div class="row"><span>VAT ${S.vatRate}%</span><span>${o.vat.toFixed(2)}</span></div>`:''}
    <div class="row big"><span>TOTAL ${S.currency}</span><span>${o.total.toFixed(2)}</span></div><hr>
    <div>Payment: ${payName(o)}${p.paid?'':' (UNPAID)'}</div>
    ${p.cash?`<div class="row"><span>Cash received</span><span>${(p.tendered||p.cash).toFixed(2)}</span></div>`:''}
@@ -1342,7 +1343,7 @@ function receiptHTML(o){
 function receiptText(o){const L=[`*The Touch* — ${invTitle()} ${o.no}`,invDate(o),''];
   o.items.forEach(l=>{L.push(`• ${l.name}${l.unit==='kg'?' '+U.qtyLabel(l):''} × ${l.qty} — ${money(U.lineTotal(l))}`);if(l.box)L.push('   '+U.boxText(l))});
   L.push('');if(o.discount)L.push('Discount: −'+money(o.discount));if(o.delivery)L.push('Delivery: '+money(o.delivery));
-  L.push(`*Total: ${money(o.total)}* (incl. VAT ${money(o.vat)})`,((o.payment||{}).paid?'Paid · ':'Payment: ')+payName(o));
+  L.push(`*Total: ${money(o.total)}*${vatShow(o)?` (incl. VAT ${money(o.vat)})`:''}`,((o.payment||{}).paid?'Paid · ':'Payment: ')+payName(o));
   if(o.fulfil&&o.fulfil!=='instore')L.push(`${fulfilLabel(o)}: ${niceDate(o.date)} ${o.slot||''}`.trim());
   L.push('',S.receiptFooter);if(S.instagram)L.push('@'+S.instagram);return L.join('\n')}
 function printHTML(h,a4){$('#printArea').innerHTML=h;$('#pgsz').textContent=a4?(h.indexOf('class="tdoc"')>=0?'@page{size:A4;margin:9mm 10mm}':'@page{size:A4;margin:12mm 14mm}'):'@page{size:80mm auto;margin:3mm}';/* company documents carry their own page frame: smaller margins */const img=$('#printArea img');const go=()=>setTimeout(()=>{try{window.print()}catch(e){}},80);if(img&&!img.complete){img.onload=go;img.onerror=go}else go()}
@@ -1386,7 +1387,7 @@ function invDate(o){const d=new Date(o.created);return d.toLocaleDateString('en-
 /* a "make your own" box in an order: the chocolate of each line, numbered as the box is laid */
 function boxList(l){return Array.isArray(l.box)&&l.box.length?`<ol class="bxl" data-en>${l.box.map(b=>`<li>${esc(b.name)}</li>`).join('')}</ol>`:''}
 function invItems(o){return o.items.map(l=>({n:l.name,b:U.boxText(l),d:(l.unit==='kg'?(l.qty>1?l.qty+' × ':'')+U.qtyLabel(l)+' @ '+money(l.price)+' / kg':l.qty+' × '+money(l.price))+(l.disc?' · less '+money(l.disc):''),a:money(U.lineTotal(l))}))}
-function invTotals(o){const r=[['Subtotal',money(o.subtotal)]];if(o.discount)r.push(['Discount','− '+money(o.discount)]);if(o.fulfil==='delivery')r.push(['Delivery',o.delivery?money(o.delivery):'Complimentary']);r.push(['Net (excl. VAT)',money(U.r2(o.total-o.vat))],['VAT '+S.vatRate+'%',money(o.vat)]);return r}
+function invTotals(o){const r=[['Subtotal',money(o.subtotal)]];if(o.discount)r.push(['Discount','− '+money(o.discount)]);if(o.fulfil==='delivery')r.push(['Delivery',o.delivery?money(o.delivery):'Complimentary']);if(vatShow(o))r.push(['Net (excl. VAT)',money(U.r2(o.total-o.vat))],['VAT '+S.vatRate+'%',money(o.vat)]);return r}
 function invFulfil(o){return o.fulfil==='pickup'?'Boutique pick-up':[o.address,o.area,o.emirate].filter(Boolean).join(', ')}
 async function invoiceCanvas(o){
   try{await Promise.race([Promise.all(['600 60px "Cormorant Garamond"','italic 500 34px "Cormorant Garamond"','400 22px Montserrat','500 26px Montserrat','600 26px Montserrat'].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,2500))])}catch(e){}
@@ -1417,7 +1418,7 @@ async function invoiceCanvas(o){
     invItems(o).forEach(l=>{font(500,25);wrap(l.n,W-2*P-250).forEach((t,i)=>{txt(t,P,y);if(!i){font(600,25);txt(l.a,W-P,y,'right');font(500,25)}y+=34});font(400,20);txt(l.d,P,y,'left',IV.mute);y+=30;rule(y,P,W-P,IV.line,1);y+=50});
     y+=6;const lx=W/2+10,tx=W-P;
     invTotals(o).forEach(([k,v])=>{font(400,22);txt(k,lx,y,'left',IV.mute);font(500,23);txt(v,tx,y,'right');y+=40});
-    rule(y-8,lx,tx,IV.gold,2);y+=60;font(600,19);spaced('TOTAL',lx,y-10,6,'left',IV.bur);font(600,62,SER);txt(money(o.total),tx,y,'right',IV.bur);y+=34;font(400,19);txt('VAT inclusive',tx,y,'right',IV.mute);y+=64;
+    rule(y-8,lx,tx,IV.gold,2);y+=60;font(600,19);spaced('TOTAL',lx,y-10,6,'left',IV.bur);font(600,62,SER);txt(money(o.total),tx,y,'right',IV.bur);y+=34;font(400,19);if(vatShow(o))txt('VAT inclusive',tx,y,'right',IV.mute);y+=64;
     const p=o.payment||{};const pt=(p.paid?'Paid':'Awaiting payment')+'  ·  '+payName(o)+(p.ref?'  ·  Ref '+p.ref:'');font(600,18);const pw=sw(pt.toUpperCase(),2.5);
     rrect(P,y-38,pw+56,58,29,p.paid?'#eaf3ec':'#fbf0df');spaced(pt.toUpperCase(),P+28,y-2,2.5,'left',p.paid?IV.ok:IV.warn);y+=58;
     if(o.gift&&o.gift.msg){font('italic 500',30,SER);const gl=wrap('“'+o.gift.msg+'”',W-2*P-80);const gh=86+gl.length*40;rrect(P,y,W-2*P,gh,18,IV.cream);let gy=y+50;label('Gift message'+(o.gift.to?' for '+o.gift.to:''),P+40,gy);gy+=46;font('italic 500',30,SER);gl.forEach(t=>{txt(t,P+40,gy,'left',IV.bur);gy+=40});y+=gh+46}
@@ -1433,11 +1434,11 @@ function invoiceA4(o,receipt){if(o.company)return TT.docHTML(receipt?'receipt':'
     <div><div class="lb">Date</div>${invDate(o)}${o.po?`<div class="lb" style="margin-top:3mm">PO number</div>${esc(o.po)}`:''}${o.quoteNo?`<div class="lb" style="margin-top:3mm">Quotation</div>${esc(o.quoteNo)}`:''}${o.fulfil&&o.fulfil!=='instore'?`<div class="lb" style="margin-top:3mm">${fulfilLabel(o)}</div>${esc(invFulfil(o))}<br>${esc([niceDate(o.date),o.slot].filter(Boolean).join(' · '))}`:''}</div></div>
    <table><thead><tr><th>Description</th><th class="r">Amount</th></tr></thead><tbody>${invItems(o).map(l=>`<tr><td><b>${esc(l.n)}</b>${l.b?`<div class="d">${esc(l.b)}</div>`:''}<div class="d">${esc(l.d)}</div></td><td class="r">${l.a}</td></tr>`).join('')}</tbody></table>
    <div class="tw"><div class="pay ${p.paid?'ok':''}">${p.paid?'Paid':'Awaiting payment'} · ${esc(payName(o))}${p.ref?' · Ref '+esc(p.ref):''}</div>
-    <div class="tot">${invTotals(o).map(([k,v])=>`<div><span>${k}</span><span>${v}</span></div>`).join('')}<div class="grand"><span>Total</span><span>${money(o.total)}</span></div><div class="vi">VAT inclusive</div></div></div>
+    <div class="tot">${invTotals(o).map(([k,v])=>`<div><span>${k}</span><span>${v}</span></div>`).join('')}<div class="grand"><span>Total</span><span>${money(o.total)}</span></div>${vatShow(o)?'<div class="vi">VAT inclusive</div>':''}</div></div>
    ${receipt&&p.paid?`<div class="rk"><div><b>${money(o.total)}</b><small>Amount received</small></div><div><b style="font-size:12pt">${p.paidAt?new Date(p.paidAt).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):'—'}</b><small>Date</small></div><div><b style="font-size:12pt">${esc(payName(o))}</b><small>Method</small></div><div><b style="font-size:9pt;word-break:break-all">${esc(p.ref||'—')}</b><small>Reference</small></div></div>`:''}
    ${o.gift&&o.gift.msg?`<div class="gift"><div class="lb">Gift message${o.gift.to?' for '+esc(o.gift.to):''}</div>“${esc(o.gift.msg)}”</div>`:''}
    <div class="foot"><i>${esc(S.receiptFooter)}</i><br>@${esc(S.instagram)} · thetouchchocolate.com</div></div>`}
-function invShareText(o){return `${invTitle()} ${o.no} — The Touch\nTotal ${money(o.total)} (VAT incl.)\n${S.receiptFooter}`}
+function invShareText(o){return `${invTitle()} ${o.no} — The Touch\nTotal ${money(o.total)}${vatShow(o)?' (VAT incl.)':''}\n${S.receiptFooter}`}
 function invoiceModal(o){
   const m=modal(`<div class="mh"><h3>${invTitle()} · ${esc(o.no)}</h3><button class="x" data-close aria-label="Close">×</button></div>
    <div class="mb"><div class="invprev" id="ivp"><div class="muted small" style="align-self:center">Preparing invoice…</div></div></div>
@@ -1520,7 +1521,7 @@ function orderHTML(o,inModal){
     <div class="it"><span class="muted">Subtotal</span><span>${money(o.subtotal)}</span></div>
     ${o.discount?`<div class="it"><span class="muted">Discount</span><span>−${money(o.discount)}</span></div>`:''}
     ${o.fulfil==='delivery'?`<div class="it"><span class="muted">Delivery</span><span>${o.delivery?money(o.delivery):'Free'}</span></div>`:''}
-    <div class="it" style="font-weight:700;font-size:16px;border:0"><span>Total <span class="small muted" style="font-weight:500">incl. VAT ${money(o.vat)}</span></span><span>${money(o.total)}</span></div></div>
+    <div class="it" style="font-weight:700;font-size:16px;border:0"><span>Total <span class="small muted" style="font-weight:500">${vatShow(o)?'incl. VAT '+money(o.vat):''}</span></span><span>${money(o.total)}</span></div></div>
    <div class="sline" style="margin-bottom:0">
      ${!p.paid&&o.status!=='cancelled'?`<button class="btn b-gold b-sm" data-paid="1">Mark as paid</button>${DB.mode==='live'?'<button class="btn b-line b-sm" data-plink="1">🔗 Payment link</button>':''}`:''}
      <button class="btn b-line b-sm" data-print="1">🖨 Receipt</button><button class="btn b-line b-sm" data-inv="1">Invoice · WhatsApp</button>${o.company?`<button class="btn b-line b-sm" data-inva4="1">🖨 Invoice A4</button>${p.paid?'<button class="btn b-line b-sm" data-rca4="1">🖨 Receipt A4</button>':o.status!=='cancelled'?'<button class="btn b-dark b-sm" data-isend="1">Send invoice</button>':''}`:''}
@@ -1787,14 +1788,14 @@ function renderReports(){
   $('#view').innerHTML=`<div class="rtop"><div class="chips" id="rr">${[['today','Today'],['yesterday','Yesterday'],['week','7 days'],['month','30 days'],['mtd','This month'],['lastm','Last month'],['custom','Custom…'],['all','All time']].map(([k,n])=>`<button class="chip ${rRange===k?'on':''}" data-r="${k}">${n}</button>`).join('')}</div>
     <div class="rtools"><button class="btn b-dark b-sm" id="rpdf">🖨 Report (A4 / PDF)</button><button class="btn b-line b-sm" id="zrep">🧾 Till slip</button><button class="btn b-line b-sm" id="csv">⬇ Sales CSV</button><button class="btn b-line b-sm" id="pcsv2">⬇ Products CSV</button></div></div>
    ${rRange==='custom'?`<div class="rcustom card"><div class="fld"><label>From</label><input type="date" id="rf" value="${esc(rFrom||todayISO())}" max="${todayISO()}"></div><div class="fld"><label>To</label><input type="date" id="rt" value="${esc(rTo||todayISO())}" max="${todayISO()}"></div><div class="small muted rlab">${esc(R.label)}</div></div>`:''}
-   <div class="kpis"><div class="card kpi hero"><div class="l">Sales · ${esc(R.label)}</div><div class="v">${money(R.total)}</div><div class="s">${plural(R.os.length,'order')} · VAT ${money(R.vat)}</div></div>
+   <div class="kpis"><div class="card kpi hero"><div class="l">Sales · ${esc(R.label)}</div><div class="v">${money(R.total)}</div><div class="s">${plural(R.os.length,'order')}${vatOn()?' · VAT '+money(R.vat):''}</div></div>
     <div class="card kpi"><div class="l">Average ticket</div><div class="v">${money(R.avg)}</div><div class="s">Discounts ${money(R.disc)}</div></div>
     <div class="card kpi"><div class="l">Boutique</div><div class="v">${money(R.posT)}</div><div class="s">${plural(R.pos.length,'order')}</div></div>
     <div class="card kpi"><div class="l">Website</div><div class="v">${money(R.webT)}</div><div class="s">${plural(R.web.length,'order')}${R.unpaid?' · '+money(R.unpaid)+' unpaid':''}</div></div></div>
    <div class="split" style="margin-bottom:14px"><div class="card sec"><h4>${ser.title}</h4><div class="bars ${ser.bars.length>16?'dense':''}">${ser.bars.map((d,i)=>`<div title="${money(d.v)}"><em>${d.v&&ser.bars.length<=16?Math.round(d.v):''}</em><i class="${d.hl?'today':''}" style="height:${d.v/mx*130}px"></i><span>${i%step===0||i===ser.bars.length-1?d.l:''}</span></div>`).join('')}</div></div>
     <div class="card sec"><h4>Money collected <small>${esc(R.label)}</small></h4>
       <div class="meter"><span>💵 Cash</span><b>${money(R.cash)}</b></div><div class="meter"><span>💳 Card</span><b>${money(R.card)}</b></div><div class="meter"><span>🏦 Bank transfer</span><b>${money(R.bank)}</b></div><div class="meter"><span>🔗 Link / online</span><b>${money(R.other)}</b></div>
-      <div class="meter"><span>⏳ Still unpaid</span><b style="color:var(--warn)">${money(R.unpaid)}</b></div><div class="meter"><span>🚚 Delivery fees</span><b>${money(R.dfee)}</b></div><div class="meter"><span>Net sales (excl. VAT)</span><b>${money(R.net)}</b></div></div></div>
+      <div class="meter"><span>⏳ Still unpaid</span><b style="color:var(--warn)">${money(R.unpaid)}</b></div><div class="meter"><span>🚚 Delivery fees</span><b>${money(R.dfee)}</b></div>${vatOn()?`<div class="meter"><span>Net sales (excl. VAT)</span><b>${money(R.net)}</b></div>`:''}</div></div>
    <div class="split"><div class="card sec"><h4>Best sellers <small>${R.items.length?plural(R.items.length,'product')+' sold':''}</small></h4>${R.items.length?R.items.slice(0,10).map(t=>`<div class="meter"><span>${esc(t.n)} <span class="small muted">${t.kg?U.r2(t.kg)+' kg':''}${t.kg&&t.qty?' + ':''}${t.qty?t.qty+' pcs':''}</span></span><b>${money(U.r2(t.rev))}</b></div>`).join(''):'<div class="muted small">No sales in this period</div>'}</div>
     <div style="display:grid;gap:14px;align-content:start;min-width:0"><div class="card sec"><h4>By category</h4>${Object.keys(R.cats).length?Object.keys(R.cats).sort((x,y)=>R.cats[y]-R.cats[x]).map(k=>`<div class="cbar"><div class="meter"><span>${esc(k)}</span><b>${money(R.cats[k])}</b></div><i style="width:${Math.max(2,R.cats[k]/catMax*100)}%"></i></div>`).join(''):'<div class="muted small">No sales in this period</div>'}</div>
      <div class="card sec"><h4>Sales by staff</h4>${Object.keys(R.byStaff).length?Object.keys(R.byStaff).sort((x,y)=>R.byStaff[y]-R.byStaff[x]).map(k=>`<div class="meter"><span>${esc(k)}</span><b>${money(R.byStaff[k])}</b></div>`).join(''):'<div class="muted small">No boutique sales</div>'}</div></div></div>`;
@@ -1805,14 +1806,14 @@ function renderReports(){
   $('#pcsv2').onclick=()=>{const rows=[['Product','Category','Pieces','Weight (kg)','Revenue (AED)']];R.items.forEach(t=>rows.push([t.n,t.c,t.qty||'',t.kg?U.r2(t.kg):'',U.r2(t.rev)]));downloadCSV(rows,'the-touch-products-sold-'+todayISO()+'.csv')};
   $('#rpdf').onclick=()=>printHTML(reportA4(R),true);
   $('#zrep').onclick=()=>printHTML(`<div class="rcpt"><div class="c"><img src="img/logo-burgundy.png"><div class="b">SALES REPORT</div><div>${esc(R.label)} · printed ${new Date().toLocaleString('en-GB')}</div></div><hr>
-    <div class="row"><span>Orders</span><span>${R.os.length}</span></div><div class="row b"><span>Total sales</span><span>${R.total.toFixed(2)}</span></div><div class="row"><span>VAT included</span><span>${R.vat.toFixed(2)}</span></div><div class="row"><span>Discounts</span><span>${R.disc.toFixed(2)}</span></div><div class="row"><span>Delivery fees</span><span>${R.dfee.toFixed(2)}</span></div><hr>
+    <div class="row"><span>Orders</span><span>${R.os.length}</span></div><div class="row b"><span>Total sales</span><span>${R.total.toFixed(2)}</span></div>${vatOn()?`<div class="row"><span>VAT included</span><span>${R.vat.toFixed(2)}</span></div>`:''}<div class="row"><span>Discounts</span><span>${R.disc.toFixed(2)}</span></div><div class="row"><span>Delivery fees</span><span>${R.dfee.toFixed(2)}</span></div><hr>
     <div class="row"><span>Boutique</span><span>${R.pos.length}</span></div><div class="row"><span>Website</span><span>${R.web.length}</span></div><hr>
     <div class="row"><span>Cash collected</span><span>${R.cash.toFixed(2)}</span></div><div class="row"><span>Card collected</span><span>${R.card.toFixed(2)}</span></div><div class="row"><span>Link/online</span><span>${R.other.toFixed(2)}</span></div><div class="row"><span>Unpaid</span><span>${R.unpaid.toFixed(2)}</span></div><hr>
     ${R.items.slice(0,8).map(t=>`<div class="row"><span>${esc(t.n.slice(0,24))}</span><span>${U.r2(t.rev).toFixed(2)}</span></div>`).join('')}<hr><div class="c">Signature: ____________</div></div>`);
 }
 function reportA4(R){const row=(k,v,b)=>`<div class="${b?'b':''}"><span>${k}</span><span>${v}</span></div>`;
   return `<div class="inv4 rep"><div class="top"><img src="img/logo-burgundy.png" alt="The Touch"><div><h1>Sales report</h1><div class="no">${esc(R.label)}</div></div></div>
-   <div class="rk"><div><div class="lb">Total sales</div><b>${money(R.total)}</b><small>${plural(R.os.length,'order')}</small></div><div><div class="lb">Net (excl. VAT)</div><b>${money(R.net)}</b><small>VAT ${money(R.vat)}</small></div>
+   <div class="rk"><div><div class="lb">Total sales</div><b>${money(R.total)}</b><small>${plural(R.os.length,'order')}</small></div>${vatOn()?`<div><div class="lb">Net (excl. VAT)</div><b>${money(R.net)}</b><small>VAT ${money(R.vat)}</small></div>`:`<div><div class="lb">Average sale</div><b>${money(R.avg)}</b><small>per order</small></div>`}
     <div><div class="lb">Boutique</div><b>${money(R.posT)}</b><small>${plural(R.pos.length,'order')}</small></div><div><div class="lb">Website</div><b>${money(R.webT)}</b><small>${plural(R.web.length,'order')}</small></div></div>
    <div class="r2"><div><div class="lb">Money collected</div>${row('Cash',money(R.cash))}${row('Card',money(R.card))}${row('Bank transfer',money(R.bank))}${row('Link / online',money(R.other))}${row('Still unpaid',money(R.unpaid))}${row('Delivery fees',money(R.dfee))}${row('Discounts given',money(R.disc))}${row('Average ticket',money(R.avg),1)}</div>
     <div><div class="lb">By category</div>${Object.keys(R.cats).sort((x,y)=>R.cats[y]-R.cats[x]).map(k=>row(esc(k),money(R.cats[k]))).join('')||'<div>—</div>'}
@@ -1821,7 +1822,7 @@ function reportA4(R){const row=(k,v,b)=>`<div class="${b?'b':''}"><span>${k}</sp
    <div class="foot">Printed ${new Date().toLocaleString('en-GB')} · ${esc(S.storeName||'The Touch')}${S.trn?' · TRN '+esc(S.trn):''}</div></div>`}
 function exportCSV(os){
   const rows=[['Order','Date','Channel','Fulfilment','Status','Client','Phone','Emirate','Items','Subtotal','Discount','Delivery','VAT','Total','Payment','Paid','Cash','Card','Cashier']];
-  os.forEach(o=>rows.push([o.no,new Date(o.created).toLocaleString('en-GB'),o.channel,o.fulfil||'',o.status,o.customer.name,o.customer.phone,o.emirate||'',o.items.map(l=>l.name+(l.unit==='kg'?' '+U.qtyLabel(l):'')+' x'+l.qty).join('; '),o.subtotal,o.discount||0,o.delivery||0,o.vat,o.total,TT.payLabel(o.payment.method),o.payment.paid?'yes':'no',o.payment.cash||'',o.payment.card||'',o.cashier||'']));
+  os.forEach(o=>rows.push([o.no,new Date(o.created).toLocaleString('en-GB'),o.channel,o.fulfil||'',o.status,o.customer.name,o.customer.phone,o.emirate||'',o.items.map(l=>l.name+(l.unit==='kg'?' '+U.qtyLabel(l):'')+' x'+l.qty).join('; '),o.subtotal,o.discount||0,o.delivery||0,vatOn()?o.vat:0,o.total,TT.payLabel(o.payment.method),o.payment.paid?'yes':'no',o.payment.cash||'',o.payment.card||'',o.cashier||'']));
   downloadCSV(rows,'the-touch-sales-'+todayISO()+'.csv');
 }
 
@@ -2001,7 +2002,7 @@ function cleanQuote(q){if(!q||!q.id)return null;const t=(v,n)=>String(v==null?''
     key:/^[A-Za-z0-9]{16,40}$/.test(q.key||'')?q.key:'',orderId:sid(q.orderId)})}
 function qState(q){return q.status==='sent'&&q.validUntil&&q.validUntil<todayISO()?'expired':q.status}
 function qTag(q){const s=QST[qState(q)]||QST.draft;return `<span class="tag" style="background:${s[1]}">${s[0]}</span>`}
-function qSums(items,discount,delivery,fulfil){const sub=U.r2(items.reduce((a,l)=>a+U.lineTotal(l),0));const total=Math.max(0,U.r2(sub-(+discount||0)+(fulfil==='delivery'?(+delivery||0):0)));return {subtotal:sub,total,vat:U.vatPart(total,S.vatRate)}}
+function qSums(items,discount,delivery,fulfil){const sub=U.r2(items.reduce((a,l)=>a+U.lineTotal(l),0));const total=Math.max(0,U.r2(sub-(+discount||0)+(fulfil==='delivery'?(+delivery||0):0)));return {subtotal:sub,total,vat:TT.vatOf(total,S)}}
 function qInvoice(q){return q.orderId?ORDERS.find(o=>o.id===q.orderId):null}
 function qLink(q){return SITE()+'/quote/'+q.no+'?k='+q.key}
 function qDay(iso){if(!iso)return '';const d=new Date(iso+'T12:00');return isNaN(d)?iso:d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}
@@ -2093,7 +2094,7 @@ function quoteForm(q,companyId){
     if(String(l.desc||'').trim())x.desc=String(l.desc).trim().slice(0,300);if(l.dp>0&&l.list>x.price)x.orig=U.r2(l.list);return x});
   const sums=()=>{const fulfil=g('q_fulfil').value,discount=Math.max(0,U.r2(+g('q_discount').value||0)),delivery=fulfil==='delivery'?Math.max(0,U.r2(+g('q_delivery').value||0)):0,it=items();return Object.assign({items:it,discount,delivery,fulfil},qSums(it,discount,delivery,fulfil))};
   const drawSum=()=>{const s=sums();g('q_delivery').closest('.fld').style.visibility=s.fulfil==='delivery'?'':'hidden';
-    g('q_sum').innerHTML=`<div><span>Subtotal</span><span>${money(s.subtotal)}</span></div>${s.discount?`<div><span>Discount</span><span>− ${money(s.discount)}</span></div>`:''}${s.fulfil==='delivery'?`<div><span>Delivery</span><span>${s.delivery?money(s.delivery):'Free'}</span></div>`:''}<div><span>VAT ${S.vatRate}% (included)</span><span>${money(s.vat)}</span></div><div class="g"><span>Total</span><span>${money(s.total)}</span></div>`;
+    g('q_sum').innerHTML=`<div><span>Subtotal</span><span>${money(s.subtotal)}</span></div>${s.discount?`<div><span>Discount</span><span>− ${money(s.discount)}</span></div>`:''}${s.fulfil==='delivery'?`<div><span>Delivery</span><span>${s.delivery?money(s.delivery):'Free'}</span></div>`:''}${s.vat?`<div><span>VAT ${S.vatRate}% (included)</span><span>${money(s.vat)}</span></div>`:''}<div class="g"><span>Total</span><span>${money(s.total)}</span></div>`;
     m.querySelectorAll('.qline').forEach(r=>{const l=lines[+r.dataset.i];if(l)r.querySelector('.lt').innerHTML=money(U.r2(net(l)*(l.unit==='kg'?l.n:Math.max(0,Math.round(l.n)))))+(l.dp>0&&l.list>0?'<small>'+money(net(l))+(l.unit==='kg'?' / kg':' each')+'</small>':'')})};
   const drawLines=()=>{g('q_lines').innerHTML=lines.map((l,i)=>`<div class="qline" data-i="${i}"><input class="inp nm" list="q_prods" placeholder="Item or service" value="${esc(l.name)}" maxlength="200" aria-label="Item"><span class="ql u">Unit</span><span class="ql q">Qty</span><span class="ql p">List price</span><span class="ql d">Disc. %</span><select class="inp un" aria-label="Unit"><option value="pc" ${l.unit==='pc'?'selected':''}>pcs</option><option value="kg" ${l.unit==='kg'?'selected':''}>kg</option></select><input class="inp nn" type="number" inputmode="decimal" min="0" step="any" value="${l.n}" aria-label="Quantity"><input class="inp pr" type="number" inputmode="decimal" min="0" step="any" value="${l.list}" aria-label="List price"><input class="inp dp" type="number" inputmode="decimal" min="0" max="100" step="any" value="${l.dp||''}" placeholder="0" aria-label="Discount %"><b class="lt"></b><button class="x rm" type="button" aria-label="Remove line">×</button><input class="inp ds" placeholder="Description on the document (optional), e.g. Premium Belgian chocolates – 1205 g" value="${esc(l.desc||'')}" maxlength="300" aria-label="Description"></div>`).join('');drawSum()};
   g('q_lines').addEventListener('input',e=>{const r=e.target.closest('.qline');if(!r)return;const l=lines[+r.dataset.i],c=e.target.classList;
@@ -2123,7 +2124,7 @@ function quoteForm(q,companyId){
   g('q_save').onclick=()=>save(false);g('q_send').onclick=()=>save(true);
   coOpts();drawLines();return m}
 
-function quoteText(q){const c=q.company;return ['Dear '+(c.contact||c.name||'client')+',','','Please find our quotation *'+q.no+'*'+(q.subject?' for '+q.subject:'')+'.','Total: *'+money(q.total)+'* (VAT included)'+(q.validUntil?' · valid until '+qDay(q.validUntil):''),'','You can read it and approve it online here:',qLink(q),'','*The Touch* ✦'].join('\n')}
+function quoteText(q){const c=q.company;return ['Dear '+(c.contact||c.name||'client')+',','','Please find our quotation *'+q.no+'*'+(q.subject?' for '+q.subject:'')+'.','Total: *'+money(q.total)+'*'+(vatShow(q)?' (VAT included)':'')+(q.validUntil?' · valid until '+qDay(q.validUntil):''),'','You can read it and approve it online here:',qLink(q),'','*The Touch* ✦'].join('\n')}
 function shareModal(title,who,amount,label,url,note,text,c){
   const mail='mailto:'+encodeURIComponent(c.email||'')+'?subject='+encodeURIComponent(title.replace(/<[^>]+>/g,'')+' — The Touch')+'&body='+encodeURIComponent(text.replace(/\*/g,''));
   const m=modal(`<div class="mh"><h3>${title}</h3><button class="x" data-close aria-label="Close">×</button></div>
@@ -2159,7 +2160,7 @@ function openQuote(id){const q=QUOTES.find(x=>x.id===id);if(!q)return;const s=qS
      <dt>Hand-over</dt><dd>${q.fulfil==='pickup'?'Boutique pick-up':'Delivery'}${q.date?' · <b>'+qDay(q.date)+'</b>':''}</dd><dt>Valid until</dt><dd>${q.validUntil?qDay(q.validUntil):'—'}</dd>${q.notes?`<dt>Notes</dt><dd>${esc(q.notes)}</dd>`:''}</dl>
     <div style="margin-top:16px">${q.items.map(l=>`<div class="it"><div><b style="font-weight:600">${esc(l.name)}</b><div class="small muted">${l.desc?esc(l.desc)+'<br>':''}${l.unit==='kg'?U.qtyLabel(l)+' @ '+money(l.price)+'/kg':money(l.price)} × ${l.qty}${l.orig>l.price?' · list '+money(l.orig)+', '+(Math.round((1-l.price/l.orig)*1000)/10)+'% off':''}</div></div><div style="font-weight:600">${money(U.lineTotal(l))}</div></div>`).join('')}
      <div class="it"><span class="muted">Subtotal</span><span>${money(q.subtotal)}</span></div>${q.discount?`<div class="it"><span class="muted">Discount</span><span>−${money(q.discount)}</span></div>`:''}${q.fulfil==='delivery'?`<div class="it"><span class="muted">Delivery</span><span>${q.delivery?money(q.delivery):'Free'}</span></div>`:''}
-     <div class="it" style="font-weight:700;font-size:16px;border:0"><span>Total <span class="small muted" style="font-weight:500">incl. VAT ${money(q.vat)}</span></span><span>${money(q.total)}</span></div></div></div>
+     <div class="it" style="font-weight:700;font-size:16px;border:0"><span>Total <span class="small muted" style="font-weight:500">${vatShow(q)?'incl. VAT '+money(q.vat):''}</span></span><span>${money(q.total)}</span></div></div></div>
    <div class="mf">${acts}</div>`,'wide');
   const on=(bid,fn)=>{const b=m.querySelector('#'+bid);if(b)b.onclick=fn};
   on('qo_del',async()=>{if(!(await ask('Delete this draft?','Quotation '+esc(q.no)+' is removed.','Delete',true)))return;try{await DB.del('quotes',q.id)}catch(e){toast(esc(e.message||'Could not delete'),true);return}m.close();toast('Draft deleted')});
@@ -2203,7 +2204,7 @@ async function invoiceSend(o){const cur=ORDERS.find(x=>x.id===o.id);if(cur)o=cur
   let url=o.key?SITE()+'/order/'+o.no+'?k='+o.key:'',card=false;
   if(DB.mode==='live'&&!o.payment.paid&&o.status!=='cancelled'){try{const r=await DB.api('POST','/pay/link',{id:o.id,force:true});if(r&&r.url){url=r.url;card=true}}catch(e){}}
   if(!url){toast('This invoice has no link');return}
-  const text=['Dear '+(c.contact||o.customer.name||c.name||'client')+',','','Please find your invoice *'+o.no+'* from *The Touch*'+(o.quoteNo?' (quotation '+o.quoteNo+(o.po?', PO '+o.po:'')+')':'')+'.','Total: *'+money(o.total)+'* (VAT included)','',card?'You can see the invoice and pay securely by card here:':'You can see and print the invoice here:',url].concat(card?['','After payment the same page gives you the receipt.']:[],['','*The Touch* ✦']).join('\n');
+  const text=['Dear '+(c.contact||o.customer.name||c.name||'client')+',','','Please find your invoice *'+o.no+'* from *The Touch*'+(o.quoteNo?' (quotation '+o.quoteNo+(o.po?', PO '+o.po:'')+')':'')+'.','Total: *'+money(o.total)+'*'+(vatShow(o)?' (VAT included)':''),'',card?'You can see the invoice and pay securely by card here:':'You can see and print the invoice here:',url].concat(card?['','After payment the same page gives you the receipt.']:[],['','*The Touch* ✦']).join('\n');
   return shareModal('Send invoice · <span data-en>'+esc(o.no)+'</span>',c.name||o.customer.name||'',o.total,'Link for the company',url,
     card?'The company opens the link, sees the invoice and pays by card. The invoice turns to Paid here by itself, and the same page gives them the receipt.':'The page shows the invoice to read and print. When the money arrives, press “Mark as paid” on the invoice: the company’s page then shows the receipt.',text,{phone:c.phone||o.customer.phone,email:c.email||o.customer.email})}
 /* the printed quotation: the same document the company sees on its page (TT.docHTML in store.js) */
@@ -2235,7 +2236,7 @@ function renderSettings(){
      <li><button type="button" class="lnk" id="prsc">Download the shortcut</button>, put it on the desktop and always open the admin with it. It prints without asking.</li>
      <li>Sign in once in that window, switch the printing on here, and keep it open: website orders print as they arrive.</li></ol></div>
    <div class="card sec own"><h4>Boutique</h4><div class="grid2">
-     ${[['storeName','Store name'],['phone','Phone'],['whatsapp','WhatsApp number for orders (e.g. 9715…)'],['instagram','Instagram'],['email','Email'],['trn','VAT TRN (printed on receipts)'],['address','Address'],['hours','Opening hours (contact page)'],['mapUrl','Google Maps link (contact page, optional)'],['vatRate','VAT %'],['announcement','Website announcement bar'],['receiptFooter','Receipt footer']].map(([k,l])=>`<div class="fld ${['announcement','receiptFooter','address','mapUrl'].includes(k)?'full':''}"><label>${l}</label><input data-k="${k}" value="${esc(S[k]==null?'':S[k])}"></div>`).join('')}
+     ${[['storeName','Store name'],['phone','Phone'],['whatsapp','WhatsApp number for orders (e.g. 9715…)'],['instagram','Instagram'],['email','Email'],['trn','VAT number (TRN)'],['address','Address'],['hours','Opening hours (contact page)'],['mapUrl','Google Maps link (contact page, optional)'],['vatRate','VAT % (only used with a VAT number)'],['announcement','Website announcement bar'],['receiptFooter','Receipt footer']].map(([k,l])=>`<div class="fld ${['announcement','receiptFooter','address','mapUrl'].includes(k)?'full':''}"><label>${l}</label><input data-k="${k}" value="${esc(S[k]==null?'':S[k])}">${k==='trn'?'<p class="small muted" style="margin-top:6px;line-height:1.45">Leave empty while the shop is not registered for VAT: then the website, receipts and invoices show no VAT. Type the number once you are registered and VAT appears everywhere.</p>':''}</div>`).join('')}
    </div></div>
    <div class="card sec own"><h4>Company documents <small>quotation, invoice and receipt for companies</small></h4><div class="grid2">
      <div class="fld full"><label>Legal company name (top of the documents)</label><input data-k="legalName" value="${esc(S.legalName||'')}"></div>

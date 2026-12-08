@@ -289,6 +289,10 @@
       TT.products = prods;
       return TT;
     },
+    /* VAT shows only for a VAT-registered shop: a VAT number (TRN) in Admin → Settings and a rate above 0. Without one there is
+       no VAT line anywhere (website, checkout, receipts, invoices, emails, reports) and new orders carry vat 0. Prices stay as they are. */
+    vatOn(s) { s = s || TT.settings || {}; return !!String(s.trn || '').trim() && Number(s.vatRate) > 0; },
+    vatOf(total, s) { s = s || TT.settings || {}; return TT.vatOn(s) ? U.vatPart(total, Number(s.vatRate)) : 0; },
     /* make your own box: the settings with safe numbers, and the price of a box (prices = price per kg of each line's chocolate) */
     myoCfg() {
       const c = Object.assign({}, DEFAULT_SETTINGS.myo, TT.settings.myo || {}), n = (v, d) => { v = Number(v); return isFinite(v) ? v : d; };
@@ -421,7 +425,7 @@
     if (disc || deliv) extra.push(['Subtotal', f2(d.subtotal)]);
     if (disc) extra.push(['Discount', '− ' + f2(disc)]);
     if (deliv) extra.push(['Delivery', f2(deliv)]);
-    if (S.trn) extra.push(['Total excluding VAT', f2(U.r2(d.total - d.vat))], ['VAT ' + (S.vatRate == null ? 5 : S.vatRate) + '%', f2(d.vat)]);
+    if (TT.vatOn(S) && Number(d.vat) > 0) extra.push(['Total excluding VAT', f2(U.r2(d.total - d.vat))], ['VAT ' + (S.vatRate == null ? 5 : S.vatRate) + '%', f2(d.vat)]);
     const terms = d.terms || S.payTerms || '', b = opt.bank || {}, ref = opt.ref || p.ref || '';
     const bank = [['Account Title', b.title], ['IBAN', b.iban], ['Account Number', b.account], ['BIC / SWIFT', b.swift], ['Bank', b.bank], ['Branch Code / Branch Name', b.branch]].filter(x => x[1]);
     return `<div class="tdoc" id="invc"><div class="tdh"><div class="tdco"><b>${e(legal)}</b><span>${e(S.address || 'Abu Dhabi, United Arab Emirates')}</span><span>Tel: ${e(S.phone || '')}</span>${S.trn ? '<span>TRN: ' + e(S.trn) + '</span>' : ''}</div><img src="img/logo-gold.png" alt="The Touch"></div>
@@ -432,7 +436,7 @@
  <thead><tr><th>#</th><th>Description</th><th>QTY</th><th>Unit Price<br>(AED)</th><th>Total Amount<br>(AED)</th></tr></thead>
  <tbody class="tdi">${rows}</tbody>
  <tbody>${extra.map(([k, v]) => '<tr class="tdsub"><td colspan="4">' + k + '</td><td class="tdc">' + v + '</td></tr>').join('')}
-  <tr class="tdtot"><td colspan="2">Total${S.trn ? ' (including VAT)' : ''}</td><td class="tdc">${allPc ? lines.reduce((a, l) => a + l.qty, 0) : ''}</td><td></td><td class="tdc">${f2(d.total)}</td></tr>
+  <tr class="tdtot"><td colspan="2">Total${TT.vatOn(S) && Number(d.vat) > 0 ? ' (including VAT)' : ''}</td><td class="tdc">${allPc ? lines.reduce((a, l) => a + l.qty, 0) : ''}</td><td></td><td class="tdc">${f2(d.total)}</td></tr>
   <tr class="tdw"><td colspan="5"><b>Amount in words:</b> AED ${U.words(d.total)} Only</td></tr>
   ${paid ? `<tr class="tdw"><td colspan="5"><b>Payment received:</b> AED ${f2(d.total)} on ${U.dmy(p.paidAt || Date.now())} · ${e(TT.payLabel(p.method))}${ref ? ' · Ref. ' + e(ref) : ''}</td></tr>` : terms ? `<tr class="tdw"><td colspan="5"><u>Payment Terms:</u>&nbsp; ${e(terms)}</td></tr>` : ''}
   ${isQ && d.notes ? '<tr class="tdw"><td colspan="5"><b>Notes:</b> ' + e(d.notes) + '</td></tr>' : ''}</tbody></table>

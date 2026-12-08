@@ -105,7 +105,7 @@ function describe(path, data, site) {
       title: p.name + ' | The Touch Chocolates Abu Dhabi', desc: clip(p.desc || p.name + ' by The Touch, a luxury chocolate boutique in Abu Dhabi.', 300), path: url, type: 'product', image: abs(p.img),
       price: (+p.price || 0).toFixed(2), inStock,
       ld: [crumbs([['Home', '/'], [cat, '/shop/' + p.cat], [p.name, url]]), { '@type': 'Product', '@id': site + url + '#product', name: p.name, alternateName: p.ar || undefined, description: p.desc || undefined, image: [abs(p.img)], sku: p.sku || p.id, category: cat, brand: { '@type': 'Brand', name: BRAND }, offers: offer }],
-      pre: `<p><a href="/">Home</a> / <a href="/shop/${esc(p.cat)}">${esc(cat)}</a></p><h1>${esc(p.name)}</h1>${p.ar ? `<p lang="ar" dir="rtl">${esc(p.ar)}</p>` : ''}<p>${esc(aed(p.price))}${kg ? ' per kg' : ''}, inclusive of VAT${inStock ? '' : ' — sold out'}</p><p>${esc(p.desc || '')}</p><img src="${esc(abs(p.img))}" alt="${esc(p.name)}" width="600">${nav}`
+      pre: `<p><a href="/">Home</a> / <a href="/shop/${esc(p.cat)}">${esc(cat)}</a></p><h1>${esc(p.name)}</h1>${p.ar ? `<p lang="ar" dir="rtl">${esc(p.ar)}</p>` : ''}<p>${esc(aed(p.price))}${kg ? ' per kg' : ''}${String(s.trn || '').trim() && Number(s.vatRate) > 0 ? ', inclusive of VAT' : ''}${inStock ? '' : ' — sold out'}</p><p>${esc(p.desc || '')}</p><img src="${esc(abs(p.img))}" alt="${esc(p.name)}" width="600">${nav}`
     });
   }
   if (pg === 'occasion' && arg && !extra) {   // a page per occasion, named in Admin → Products → Occasions
