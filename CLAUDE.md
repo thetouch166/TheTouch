@@ -35,6 +35,7 @@ Design reference: bateel.com (elegant, airy, premium). Every change must keep th
   Admin → order → **Payment link** calls `POST /api/pay/link` (staff): it stores `payment.linkTotal/linkAt/linkBy` (= this exact total is
   approved for card payment, 30 days) and returns the link to send on WhatsApp; `/api/pay/checkout` then accepts `{no,k}`. A website
   order can never set those fields itself (`publicCreateOk`).
+- **Card fields inside the checkout page (since 9 Dec 2026):** with `STRIPE_PUBLISHABLE_KEY` set, "Continue to payment" saves the held order and calls `/api/pay/checkout {fields:true}` → a Checkout Session with `ui_mode=elements` and `allowed_payment_method_types[0]=card`; `pageCheckout` (`showFields`, `hideFields`) then mounts Stripe's Express Checkout (Apple Pay / Google Pay) and Payment Element in step 3 and the same button pays (`actions.confirm()`); a refusal is shown under the fields and nothing is ordered. E-mail is required for card. Website card orders wait in collection `unpaid` until `settle()` moves them into `orders` (webhook or return page): nothing reaches the admin unpaid.
 - Card form on our own page: with `STRIPE_PUBLISHABLE_KEY` set (same mode as the secret key) `/api/pay/checkout {embed:true}` returns `{clientSecret, pk}` and the
   order page mounts Stripe's embedded Checkout (`ui_mode=embedded_page`, Stripe.js `https://js.stripe.com/endive/stripe.js`, `createEmbeddedCheckoutPage`;
   `startCardPayment`, `openPayForm`, `closePayForm`). Without the key, or if Stripe refuses, the customer pays on Stripe's page as before.
@@ -131,12 +132,56 @@ tests/smoke_test.py     Playwright end-to-end smoke test (offline; --live agains
   (`applyStock` in admin.html, guarded by `order.stockApplied`).
 
 ## admin.html map (search these section comments)
-`/* === HOME / DASHBOARD === */` renderHome · `/* === POS === */` renderPOS, drawTiles, drawTicket, weighModal,
+`/* === router === */` TITLES, go · `/* === shell … === */` icons `IC` + `ic('name')`, sidebar (syncRail, drawer, groups), alerts (bellRows, drawBell),
+account menu, search (openPalette, Ctrl+K), drawUser · `/* === HOME / DASHBOARD === */` renderHome · `/* === POS === */` renderPOS, drawTiles, drawTicket, weighModal,
 customItem, detailsModal, custModal, discModal, heldModal, startPay, payModal, doneModal, receiptHTML · invoice: invoiceCanvas (WhatsApp image), invoiceA4 (print/PDF), invoiceModal ·
 `/* === ORDERS === */` renderOrders, drawBoard, drawList, orderHTML, bindOrder, payLink, waClientText, markPaid, setStatus · new-order alert pop-up: orderAlert, showAlert, alertBody ·
 `/* === PRODUCTS === */` renderProducts, productModal, stockModal, stockHistory, stockCSV, countSheet · REPORTS renderReports, exportCSV · CLIENTS clientStats ·
-EVENTS renderEvents · `/* === QUOTATIONS FOR COMPANIES === */` renderQuotes, companyForm, quoteForm, openQuote, sendQuote, markApproved, quoteToInvoice, invoiceSend, quoteA4, watchQuotes · SETTINGS renderSettings. Shared helpers at the top: toast, modal, ask (in-app confirm —
+EVENTS renderEvents · `/* === QUOTATIONS FOR COMPANIES === */` renderQuotes, companyForm, quoteForm, openQuote, sendQuote, markApproved, quoteToInvoice, invoiceSend, quoteA4, watchQuotes ·
+`/* === INVOICES … === */` renderInvoices (list), invoiceNew + invoiceForm (the form on the page, live document beside it), invoiceReady (next steps after saving), openInvoice (drawer), invActs / invDo, invoiceLink ·
+`/* === GUIDE … === */` GUIDE, guideTopics, renderGuide · SETTINGS renderSettings. Shared helpers at the top: toast, modal, ask (in-app confirm —
 never use window.confirm/alert), chime, waLink, applyStock, shift functions (openShiftModal, closeShiftModal).
+
+### Admin design system (since 9 Dec 2026; the look of the owner's "KASHTA" admin in The Touch's colours)
+- **Tokens** (top of the `<style>`): oklch, light in `:root`, dark in `:root[data-theme=dark]`. `--background --foreground --card --popover --muted --muted-fg
+  --secondary --border --input`, `--primary` (burgundy `#5a0a17`, built from `--p-l/--p-c/--p-h`; **gold in dark**), `--primary-fg --primary-h --primary-soft`,
+  `--accent` (gold `#cd9754`) `--accent-fg --accent-ink`, `--success/--warning/--danger/--info` (+ `-ink` for text), `--grad` (buttons, badges), `--hero` (the deep
+  burgundy band: dashboard, sign-in, new-order pop-up; same in both themes), sidebar tokens, `--radius/--r-lg/--r-xl`, `--shadow-sm/--shadow/--shadow-lg`, `--ease`.
+  The older names the screens still use (`--hd --acc --on-acc --line --mute --ink --soft --tint --ok --bad --warn …`) are aliases of those tokens: keep them.
+  Brand constants `--bur --gold --serif --sans` are for the printed documents. Type: Inter + IBM Plex Sans Arabic (`--f`), JetBrains Mono for order numbers
+  (`.mono`), tabular numbers everywhere; Cormorant only on the brand mark and printed documents (Montserrat stays loaded for those and the invoice image).
+- **Shell**: `.shell#app` (`data-v` = current screen, `.is-rail`, `.drawer`) = sidebar `.sb` + `.main#main` (**the scroll container**: sticky blurred `.topbar`,
+  page head `.phead` with `#vtitle`/`#vsub`, then `#view`). Sidebar 260 px with groups (`.sb__grp`, folded groups in localStorage `tt_navg`), folds to a 68 px rail
+  (`#railBtn`, `tt_rail`; the POS always folds it) and is a drawer under 1024 px (opened by `#moreBtn`; there is no bottom bar). Its `<nav>` kept `id="rail"` and
+  `button[data-v]`. Top bar: search (`#hdSearch` → `openPalette`), `#modePill`, `#shiftPill`, New sale, `#themeBtn`, `#langBtn`, alerts `#bellBtn`, account `#userBtn`.
+  The POS and the orders board fill the height (`.view.pos`, `.view.ov`); every other screen scrolls in `#main`.
+- **Components** keep their old class names, restyled: `.btn .b-dark` (primary) `.b-line .b-gold .b-ok .b-bad .b-sm`, `.card .sec`, `.fld .inp`, pill tabs `.chips > .chip`
+  (single choice; `#pmeth` / `#f_occ` are multi-choice pills) and `.seg`, `.tag` (status colours `.tag.st-<status>`), `.badge`, `table.t` (cards on phones), `.kpis > .kpi`,
+  `.switch`, `.modal > .mbox` (+ `.wide`; `.sheet` = right-side drawer, used for an order; every modal is a bottom sheet under 760 px; `modal(html,'a b')` also puts
+  `m-a m-b` on the scrim), `.toast` (bottom corner; over the tiles on the POS). Dashboard band `.band` + glass tiles `.hk`; board cards `.bc`.
+- **Responsive**: layout switches use the width of the view, not the window (`@container view (max-width:…)`, because the sidebar can be open or folded);
+  phone rules are `@media(max-width:760px)`; touch sizes (44 px) are in `@media(hover:none),(pointer:coarse)`. `prefers-reduced-motion` switches the motion off.
+- **Settings → Delivery** also holds the website's by-weight rule, in grams: `settings.kgStart` (where the weight starts, default 1000), `settings.kgMin` (smallest
+  weight, default 1000), `settings.kgStep` (one step, default 100). The website reads them in `kgRule()`; the admin saves them tidied the same way
+  (step ≥ 50, min ≥ step, start ≥ min). A by-weight website line is one line with its grams (`{grams:1300, qty:1}`), shown through `U.qtyLabel`.
+  The website takes online payment only (card, Apple Pay, Google Pay); the "Online payment options" switches stay as they are and the guide says so.
+- **Invoices** (screen `invoices`, sidebar group "Selling" under Orders, owner only, badge `#iDot` = unpaid): ONE page, nothing else to open first. The list
+  (KPI tiles, tabs All / Unpaid / Paid / Cancelled, search, row menu) is the page; "New invoice" (`#inew` in the page-head slot `#pheadA`) replaces it with one form
+  (`iMode` = `list` | `new` | `done`): name + mobile of the client or company (saved companies and earlier invoice clients are suggested while typing), the lines
+  (same editor as a quotation), delivery and terms, and the real document (`TT.docHTML('invoice', …)` scaled by `showDoc` / `fitDoc`) following what is typed.
+  Saving writes the same order as `quoteToInvoice` does (`channel:'b2b'`, `company` block (a person is saved as a company with only a name), number from
+  `nextDocNo('invoice')`, `key`, then `setStatus(…,'confirmed')` for the stock) and shows "Invoice INV-… is ready" on the same page: Print / save PDF, Send on WhatsApp,
+  Mark as paid, copy the link. An invoice in the list opens in the drawer (`openInvoice`) with the document and the same actions, including "Cancel invoice".
+  Quotes are unchanged: "Create invoice" there makes an invoice that appears in this list.
+- **80 mm prints** (redesigned 9 Dec 2026: `rcHead`, `receiptHTML`, `ticketHTML`, shift report, day slip; CSS `.rcpt`, `.tkt`): thermal paper rules — pure black only,
+  weight ≥ 500, system font (Arial, no web font), 72 mm wide and centred (`@page` side margins 0, so 4 mm stay clear on 80 mm paper), header from Settings (logo, name,
+  address, phone / WhatsApp, Instagram, website = `SITE()`; TRN only when set), a dot 8 mm under the last line so the cutter never cuts text. Their data, sums and words
+  ("VAT" only with a TRN: `tests/vat_test.py` reads the receipt) stay as they were. Never translated. The company documents (`TT.docHTML` + `TT.DOC_CSS` in store.js) keep the
+  owner's layout: rows, totals, signatures and bank details are not split by a page break, the table header repeats, figures are tabular.
+- **Guide** (screen `guide`, in the sidebar for owner and cashier): `GUIDE` = topics → sections → numbered steps. Text in `[square brackets]` is a button/label name:
+  it is shown as a tag and translated like the real label, so write the exact on-screen text. `own:1` hides a topic or section from cashiers. Every sentence has its
+  Arabic in `AR` (blocks "shell … and guide" and "invoices page, and the guide topics …"). Topics include "Receipt printer" (the whole set-up, from the box to
+  automatic printing with the shortcut made by `printShortcut`) and "Invoices". **When a button is renamed or a flow changes, update its guide step too.**
 
 ### Admin language & theme (per device, localStorage `tt_lang` / `tt_theme`)
 - Arabic/English: UI is written in English; in Arabic mode a MutationObserver (`/* === language === */` block, `AR`
@@ -145,8 +190,8 @@ never use window.confirm/alert), chime, waLink, applyStock, shift functions (ope
   invoices, CSVs and printouts (`#printArea`, `.rcpt`, `.inv4`) are never translated. `pn(p)` shows `p.ar` in Arabic.
   CSS uses logical properties (margin-inline-start, text-align:start…) so layouts mirror; `<option>` without a
   `value` is not translated (its text is its value).
-- Dark/Light: colours are tokens in `:root` / `:root[data-theme=dark]` (`--card --soft --hd --acc --on-acc …`).
-  Use tokens, not hex, for new UI. Product photo wells stay cream; print stays light.
+- Dark/Light: colours are tokens in `:root` / `:root[data-theme=dark]` (see "Admin design system" above).
+  Use tokens, not hex, for new UI. Product photo wells stay cream (`--well`); print stays light.
 
 ## index.html map
 Router `route()` on real paths (History API; `go(path)` to navigate from code, old `#/…` links are converted):
@@ -160,7 +205,7 @@ checkout. Dates/cut-offs use Dubai time via `dxbNow()`.
 
 ## Conventions
 - Brand: burgundy `#40050e`, gold `#cd9754`, caramel `#9c6036`, cocoa `#39261f`, cream `#f8f3ec`;
-  fonts Cormorant Garamond (headings) + Montserrat (body). CSS variables live in each file's `:root`.
+  fonts Cormorant Garamond (headings) + Montserrat (body) on the website; the admin uses Inter (see "Admin design system"). CSS variables live in each file's `:root`.
 - Escape every user/DB string you render with `U.esc()` / `esc()`.
 - Mobile-first; tap targets ≥ 44px; test at 390×844, 820×1180, 1180×820, 1440×900.
 - Keep each file self-contained (inline CSS/JS). No new libraries without asking.

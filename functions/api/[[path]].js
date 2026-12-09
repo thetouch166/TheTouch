@@ -25,6 +25,9 @@ const COLS = ['products', 'settings', 'orders', 'enquiries', 'shifts', 'stock', 
 const OWNER_COLS = ['subscribers', 'quotes', 'companies'];   // read and written by the owner only
 const PUBLIC_READ = ['products', 'settings'];             // the website reads these (edge-cached)
 const PUBLIC_CREATE = ['orders', 'enquiries', 'subscribers'];
+/* A website order to be paid by card online is not an order yet. It waits here, out of every admin screen, list, report and e-mail,
+   until Stripe confirms the money (settle() then moves it into 'orders'). Not in COLS: unreachable through /api/db and /api/sync. */
+const HOLD = 'unpaid';
 const ID = /^[A-Za-z0-9_\-]{1,80}$/;
 const NOW = () => Date.now();
 const DAY = 864e5;
@@ -201,6 +204,18 @@ const publicDoc = (col, d, env) => {
   return d;
 };
 
+/* a website order may only use a payment option the boutique has switched on (Admin → Settings → Online payment options):
+   with "Card online" alone switched on, nothing reaches the boutique without a payment */
+async function payOffered(env, db, m) {
+  if (m === 'card_online' && !cardOn(env)) return false;
+  const on = ((await getDoc(db, 'settings', 'main')) || {}).onlinePayments;
+  if (!Array.isArray(on) || !on.length) return true;   // never set: the website's own default
+  const list = cardOn(env) ? on : on.filter(k => k !== 'card_online');   // what the website was given (publicDoc)
+  return (list.length ? list : ['cod']).includes(m);
+}
+/* an order by its id: a placed order, or a website order still waiting for its card payment */
+async function orderOrHeld(db, id) { const o = await getDoc(db, 'orders', id); if (o) return { o, held: false }; const h = await getDoc(db, HOLD, id); return h ? { o: h, held: true } : null; }
+
 /* "something new happened" signal for admin screens in a background tab: they ask GET /api/ping (no database, so the
    database can sleep) and only load the changes when this time moves. Written when a website order / enquiry arrives
    and when a card payment is received. */
@@ -218,7 +233,7 @@ const KEY = /^[A-Za-z0-9]{16,40}$/;
 const randKey = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'; return [...crypto.getRandomValues(new Uint8Array(22))].map(b => A[b % A.length]).join(''); };
 async function orderByNo(db, no, k) {
   if (!ID.test(no) || !KEY.test(k)) return null;
-  const r = await db.q("select data::text from docs where col='orders' and not deleted and data->>'no'=$1 limit 5", [no]);
+  const r = await db.q("select data::text from docs where col = any($2::text[]) and not deleted and data->>'no'=$1 order by (col='orders') desc limit 5", [no, '{orders,' + HOLD + '}']);
   for (const [d] of r.rows) { const o = JSON.parse(d); if (typeof o.key === 'string' && KEY.test(o.key) && await sameText(o.key, k)) return o; }
   return null;
 }
@@ -399,6 +414,20 @@ export async function onRequest(ctx) {
     if (M === 'PUT') {
       const d = await readJSON(req, staff ? 1.5e6 : 3.2e4); d.id = id;
       if (staff && !owner && !cashierCan('put', col, d) && !(PUBLIC_CREATE.includes(col) && publicCreateOk(col, d))) return err(403, OWNER_ONLY);
+      /* card online: the order waits in HOLD, and nobody at the boutique is told, until the payment is received. Also from a
+         browser that is signed in to the admin (the owner trying the website). An order already in the list is a normal save. */
+      if (col === 'orders' && publicCreateOk(col, d) && d.payment.method === 'card_online') {
+        const had = await db.q('select 1 from docs where id=$1 and col = any($2::text[]) limit 1', [id, '{orders,' + HOLD + '}']);
+        if (!had.rows.length) {
+          if (!await payOffered(env, db, 'card_online')) return err(403, 'Card payment is not available');
+          if (!(Math.abs(NOW() - Number(d.created)) < 10 * 6e4)) d.created = NOW();   // a phone with a wrong clock: the 2 days to pay count from now
+          const r = await db.q('insert into docs (col,id,data,updated) values ($1,$2,$3::jsonb,$4) on conflict (col,id) do nothing', [HOLD, id, JSON.stringify(d), NOW()]);
+          if (!r.rowCount) return err(409, 'Already exists');
+          ctx.waitUntil(db.q('delete from docs where col=$1 and updated < $2', [HOLD, NOW() - 30 * DAY]).catch(() => { }));   // never paid: forgotten after a month
+          return json({ ok: true, held: true });
+        }
+        if (!staff) return err(409, 'Already exists');
+      }
       if (staff) {
         const r = await db.q(`insert into docs (col,id,data,updated,deleted) values ($1,$2,$3::jsonb,$4,false)
           on conflict (col,id) do update set data=excluded.data, updated=excluded.updated, deleted=false returning (xmax = 0)`, [col, id, JSON.stringify(d), NOW()]);
@@ -410,6 +439,7 @@ export async function onRequest(ctx) {
         return json({ ok: true });
       }
       if (!PUBLIC_CREATE.includes(col) || !publicCreateOk(col, d)) return err(403, 'Not allowed');
+      if (col === 'orders' && !await payOffered(env, db, d.payment.method)) return err(403, 'This payment option is not available');
       const r = await db.q('insert into docs (col,id,data,updated) values ($1,$2,$3::jsonb,$4) on conflict (col,id) do nothing', [col, id, JSON.stringify(d), NOW()]);
       if (!r.rowCount) return err(409, 'Already exists');
       if (col === 'orders' || col === 'enquiries') { ctx.waitUntil(touch(env)); ctx.waitUntil(notify(env, db, col, d, url).catch(e => console.error('email', e))); }
@@ -513,10 +543,19 @@ async function settle(ctx, db, session, url) {
   const id = String((session && (session.client_reference_id || (session.metadata || {}).order_id)) || '');
   if (!session || session.payment_status !== 'paid' || !ID.test(id)) return { paid: false };
   if (session.livemode === false && ctx.env.ALLOW_TEST_PAYMENTS !== '1') { console.error('stripe test-mode payment ignored', id); return { paid: false }; }   // a test card never marks an order paid
-  const o = await getDoc(db, 'orders', id); if (!o) return { paid: false };
+  const got = await orderOrHeld(db, id); if (!got) return { paid: false };
+  const o = got.o;
   if (o.payment && o.payment.paid) return { paid: true, no: o.no };
   if (String(session.currency).toLowerCase() !== 'aed' || Number(session.amount_total) !== fils(o.total)) { console.error('stripe amount mismatch', id, session.amount_total, o.total); return { paid: false, no: o.no }; }
   const pay = Object.assign({}, o.payment, { method: 'card_online', paid: true, paidAt: NOW(), cash: 0, card: 0, other: r2(o.total), ref: String(session.payment_intent || session.id).slice(0, 80), session: String(session.id).slice(0, 120) });
+  if (got.held) {   // the payment is what places it: it moves into the orders list (once), and only now the boutique and the customer are told
+    const placed = Object.assign({}, o, { payment: pay });
+    const m = await db.q(`update docs set col='orders', data=$2::jsonb, updated=$3 where col=$4 and id=$1 and not deleted
+      and not exists (select 1 from docs x where x.col='orders' and x.id=$1)`, [id, JSON.stringify(placed), NOW(), HOLD]);
+    if (m.rowCount) { ctx.waitUntil(touch(ctx.env)); ctx.waitUntil(notify(ctx.env, db, 'orders', placed, url).catch(e => console.error('email', e))); return { paid: true, no: o.no }; }
+    const now = await getDoc(db, 'orders', id);   // the webhook and the confirmation page arrived together: the other one moved it
+    return { paid: !!(now && now.payment && now.payment.paid), no: o.no };
+  }
   const r = await db.q(`update docs set data = jsonb_set(data, '{payment}', $2::jsonb), updated=$3
     where col='orders' and id=$1 and not deleted and coalesce(data->'payment'->>'paid','false') <> 'true'`, [id, JSON.stringify(pay), NOW()]);
   if (r.rowCount) {
@@ -623,7 +662,7 @@ async function pay(ctx, db, op, url, who) {
   if (op === 'checkout' && M === 'POST') {
     const b = await readJSON(req, 500); let o = null, id = '';
     if (b.no) { o = await orderByNo(db, String(b.no), String(b.k || '')); id = o ? String(o.id) : ''; }   // from the order page (payment link)
-    else { id = String(b.id || ''); if (!ID.test(id)) return err(400, 'Bad order'); o = await getDoc(db, 'orders', id); }
+    else { id = String(b.id || ''); if (!ID.test(id)) return err(400, 'Bad order'); o = ((await orderOrHeld(db, id)) || {}).o || null; }
     if (!o || !ID.test(id) || o.status === 'cancelled') return err(404, 'Order not found');
     if (o.payment && o.payment.paid) return json({ paid: true, no: o.no });
     let p;
@@ -650,10 +689,27 @@ async function pay(ctx, db, op, url, who) {
     /* the card form inside our own page (Stripe "embedded" Checkout): needs the publishable key, and the page must ask for it (embed).
        Anything else — or Stripe refusing it — falls back to Stripe's own payment page. */
     const pk = pubKey(env);
+    /* card fields inside the boutique's own checkout page (Stripe "elements" on a Checkout Session): the same session, the same
+       amount from our own prices, the same confirmation (webhook + return page) as the form below; only who draws the page differs */
+    if (b.fields && pk) {
+      // card only (Apple Pay and Google Pay are cards too): no other method, and no "save my details with Link" box among the fields.
+      // Should Stripe ever refuse that limit, the fields still open with the account's own payment methods.
+      for (const only of [{ 'allowed_payment_method_types[0]': 'card' }, {}]) {
+        const e = await stripeRaw(env, 'POST', '/checkout/sessions', Object.assign({}, q, only, { ui_mode: 'elements', return_url: back }));
+        if (e.ok && e.j.client_secret) return json({ clientSecret: e.j.client_secret, pk, fields: true });
+        console.error('stripe card fields', e.status, e.msg);
+      }
+      return err(502, 'The card fields could not be opened. Please try again in a moment.');
+    }
     if (b.embed && pk) {
-      const e = await stripeRaw(env, 'POST', '/checkout/sessions', Object.assign({}, q, { ui_mode: 'embedded_page', return_url: back }));
-      if (e.ok && e.j.client_secret) return json({ clientSecret: e.j.client_secret, pk });
-      console.error('stripe embedded form', e.status, e.msg);
+      /* the form wears the boutique's colours and typeface; should Stripe ever refuse those, the plain form still opens on our own page */
+      const look = { 'branding_settings[display_name]': 'The Touch', 'branding_settings[font_family]': 'montserrat', 'branding_settings[border_style]': 'rectangular', 'branding_settings[background_color]': '#fffdf9', 'branding_settings[button_color]': '#40050e' };
+      for (const extra of [look, {}]) {
+        const e = await stripeRaw(env, 'POST', '/checkout/sessions', Object.assign({}, q, extra, { ui_mode: 'embedded_page', return_url: back }));
+        if (e.ok && e.j.client_secret) return json({ clientSecret: e.j.client_secret, pk });
+        console.error('stripe embedded form', e.status, e.msg);
+      }
+      return err(502, 'The card form could not be opened. Please try again in a moment.');   // never sent away to Stripe's own page: the boutique wants every payment on its own site
     }
     const s = await stripe(env, 'POST', '/checkout/sessions', Object.assign({}, q, { success_url: back, cancel_url: url.origin + '/order/' + o.no + '?pay=cancelled' + kq }));
     if (!s.url) return err(502, 'The payment page could not be opened');
@@ -694,7 +750,7 @@ function customerMail(d, s, site) {
   const page = KEY.test(d.key || '') ? site + '/order/' + d.no + '?k=' + d.key : '';
   const due = p.method === 'card_online' && !p.paid;
   return frame(`<div style="font-family:Georgia,serif;font-size:24px;margin-bottom:8px">Thank you${c.name ? ', ' + H(String(c.name).split(' ')[0]) : ''}</div>
-<p style="font-size:14px;line-height:1.7;margin:0 0 20px;color:#5a4a3f">We have received your order <b>${H(d.no)}</b>. ${due ? 'It is confirmed as soon as your card payment is complete.' : 'Our concierge will confirm it with you shortly on WhatsApp.'}</p>${orderTable(d, s)}${orderFacts(d)}${page ? mailBtn(page, due ? 'COMPLETE YOUR PAYMENT' : 'VIEW YOUR ORDER &amp; INVOICE') : ''}${wa ? `<p style="margin:16px 0 0;text-align:center;font-size:13px"><a href="https://wa.me/${wa}?text=${encodeURIComponent('Hello, about my order ' + d.no)}" style="color:#9c6036">Message us on WhatsApp</a></p>` : ''}`, s);
+<p style="font-size:14px;line-height:1.7;margin:0 0 20px;color:#5a4a3f">We have received your order <b>${H(d.no)}</b>${p.method === 'card_online' && p.paid ? ' and your card payment of <b>' + AED(d.total) + '</b>' : ''}. ${due ? 'It is confirmed as soon as your card payment is complete.' : 'Our concierge will confirm it with you shortly on WhatsApp.'}</p>${orderTable(d, s)}${orderFacts(d)}${page ? mailBtn(page, due ? 'COMPLETE YOUR PAYMENT' : 'VIEW YOUR ORDER &amp; INVOICE') : ''}${wa ? `<p style="margin:16px 0 0;text-align:center;font-size:13px"><a href="https://wa.me/${wa}?text=${encodeURIComponent('Hello, about my order ' + d.no)}" style="color:#9c6036">Message us on WhatsApp</a></p>` : ''}`, s);
 }
 /* boutique inbox (SHOP_EMAIL = orders@, read in Google Workspace): Resend when its key is set, otherwise the Cloudflare mail worker */
 async function sendShop(env, msg) {
@@ -743,8 +799,8 @@ async function notify(env, db, col, d, url) {
   if (col === 'orders') {
     const c = d.customer || {};
     if (okEmail(shop)) jobs.push(sendShop(env, {
-      to: [shop], subject: `New web order ${d.no} · ${c.name || ''} · ${AED(d.total)}`, reply_to: okEmail(c.email) ? c.email.trim() : undefined,
-      html: frame(`<div style="font-family:Georgia,serif;font-size:22px;margin-bottom:6px">New website order</div><div style="color:#8a7766;font-size:13px;margin-bottom:18px">Confirm it with the client on WhatsApp, then move it on the Orders board.</div>${orderTable(d, s)}${orderFacts(d)}${btn(origin + '/admin.html', 'OPEN THE ADMIN')}`, s)
+      to: [shop], subject: `New web order ${d.no} · ${c.name || ''} · ${AED(d.total)}${(d.payment || {}).paid ? ' · paid by card' : ''}`, reply_to: okEmail(c.email) ? c.email.trim() : undefined,
+      html: frame(`<div style="font-family:Georgia,serif;font-size:22px;margin-bottom:6px">New website order</div><div style="color:#8a7766;font-size:13px;margin-bottom:18px">${(d.payment || {}).paid ? 'Paid online by card. ' : ''}Confirm it with the client on WhatsApp, then move it on the Orders board.</div>${orderTable(d, s)}${orderFacts(d)}${btn(origin + '/admin.html', 'OPEN THE ADMIN')}`, s)
     }));
     if (okEmail(c.email)) jobs.push(send(env, { to: [c.email.trim()], subject: `Your order ${d.no} — The Touch`, reply_to: reply, html: customerMail(d, s, siteOf(env, url)) }));
   }

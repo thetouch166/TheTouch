@@ -379,7 +379,7 @@
   };
   U.f2 = n => (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   TT.DOC_CSS = `
-.tdoc{position:relative;background:#fff;color:#161616;font-family:Montserrat,'Segoe UI',Arial,sans-serif;font-size:13px;line-height:1.5;border:1px solid #1c1c1c;padding:0 0 24px;margin:44px auto 0;text-align:left;font-variant-numeric:lining-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.tdoc{position:relative;background:#fff;color:#161616;font-family:Montserrat,'Segoe UI',Arial,sans-serif;font-size:13px;line-height:1.5;border:1px solid #1c1c1c;padding:0 0 24px;margin:44px auto 0;text-align:left;font-variant-numeric:lining-nums tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .tdoc,.tdoc *{box-sizing:border-box}
 .tdoc .tdh{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:22px 40px 14px 34px;border-bottom:2.5px solid #1c1c1c}
 .tdoc .tdco{text-align:center;max-width:312px}
@@ -395,6 +395,11 @@
 .tdoc td{border:1px solid #1c1c1c;padding:10px 9px;vertical-align:middle;background:#fff;color:#161616}
 .tdoc tbody.tdi tr:nth-child(odd) td{background:#f6efe8}
 .tdoc td.tdc{text-align:center}
+.tdoc td b,.tdoc td span,.tdoc td i,.tdoc .tdm p,.tdoc .tdco b{overflow-wrap:anywhere}
+.tdoc thead{display:table-header-group}.tdoc tr{break-inside:avoid;page-break-inside:avoid}
+.tdoc tr.tdsub,.tdoc tr.tdtot,.tdoc tr.tdw{break-before:avoid;page-break-before:avoid}
+.tdoc .tdsg{break-inside:avoid;page-break-inside:avoid}.tdoc .tdf{break-before:avoid;page-break-before:avoid}
+.tdoc .tdh img{image-rendering:auto;object-fit:contain}
 .tdoc td b{display:block;font-size:15px;font-weight:700;color:#111}
 .tdoc td span{display:block;margin-top:5px}
 .tdoc td i{display:block;font-style:normal;font-size:11px;color:#666;margin-top:5px}
@@ -409,7 +414,7 @@
 @media(max-width:640px){.tdoc{font-size:12px;margin-top:30px}.tdoc .tdh{padding:16px 14px 12px;gap:10px}.tdoc .tdco b{font-size:13.5px;margin-bottom:6px}.tdoc .tdco span{font-size:11.5px}.tdoc .tdh img{height:50px}.tdoc h2{font-size:17px;margin:16px 0 12px}
  .tdoc .tdm{grid-template-columns:1fr;gap:4px;padding:0 16px 14px}.tdoc .tdm p{font-size:12.5px;margin-bottom:5px}.tdoc table{font-size:11.5px}.tdoc th{font-size:10px;padding:8px 2px}.tdoc td{padding:8px 5px}.tdoc td b{font-size:12.5px}
  .tdoc tr.tdtot td{font-size:12.5px}.tdoc tr.tdw td{font-size:12px}.tdoc .tdsg{padding:20px 14px 0;gap:14px;min-height:90px;font-size:11px}.tdoc .tdbk{margin:4px 16px 0}.tdoc .tdbk p{margin-left:0;font-size:12px;word-break:break-word}.tdoc .tdstamp{right:12px;top:92px;font-size:11px;padding:3px 9px 3px 11px}}
-@media print{.tdoc{margin:0;font-size:10pt;padding-bottom:4mm}.tdoc .tdh{padding:4.5mm 10mm 3mm 9mm}.tdoc .tdh img{height:17.5mm}.tdoc .tdco b{margin-bottom:1.6mm}.tdoc h2{margin:4mm 0 3mm}.tdoc .tdm{padding-bottom:3.5mm}.tdoc .tdm p{margin-bottom:1.3mm}.tdoc td{padding:1.9mm 2.4mm}.tdoc th{padding:2.2mm 1.5mm}.tdoc td span,.tdoc td i{margin-top:.9mm}.tdoc .tdsg{min-height:21mm;padding-top:5mm}.tdoc .tdbk{padding-top:3mm}.tdoc .tdbk h3{margin-bottom:2mm}.tdoc .tdbk p{margin-bottom:.9mm}.tdoc .tdf{margin-top:3mm}.tdoc .tdstamp{top:28mm}}`;
+@media print{.tdoc{margin:0;font-size:10pt;padding-bottom:4mm;-webkit-box-decoration-break:clone;box-decoration-break:clone}.tdoc .tdh{padding:4.5mm 10mm 3mm 9mm}.tdoc .tdh img{height:17.5mm}.tdoc .tdco b{margin-bottom:1.6mm}.tdoc h2{margin:4mm 0 3mm}.tdoc .tdm{padding-bottom:3.5mm}.tdoc .tdm p{margin-bottom:1.3mm}.tdoc td{padding:1.9mm 2.4mm}.tdoc th{padding:2.2mm 1.5mm}.tdoc td span,.tdoc td i{margin-top:.9mm}.tdoc .tdsg{min-height:21mm;padding-top:5mm}.tdoc .tdbk{padding-top:3mm}.tdoc .tdbk h3{margin-bottom:2mm}.tdoc .tdbk p{margin-bottom:.9mm}.tdoc .tdf{margin-top:3mm}.tdoc .tdstamp{top:28mm}}`;
   TT.docHTML = function (kind, d, S, opt) {   // kind: 'quotation' | 'invoice' | 'receipt'
     opt = opt || {}; S = S || TT.settings; const e = U.esc, f2 = U.f2, c = d.company || {}, p = d.payment || {};
     const isQ = kind === 'quotation', rc = kind === 'receipt', paid = !isQ && p.paid === true, legal = S.legalName || S.storeName || 'The Touch';
@@ -428,7 +433,7 @@
     if (TT.vatOn(S) && Number(d.vat) > 0) extra.push(['Total excluding VAT', f2(U.r2(d.total - d.vat))], ['VAT ' + (S.vatRate == null ? 5 : S.vatRate) + '%', f2(d.vat)]);
     const terms = d.terms || S.payTerms || '', b = opt.bank || {}, ref = opt.ref || p.ref || '';
     const bank = [['Account Title', b.title], ['IBAN', b.iban], ['Account Number', b.account], ['BIC / SWIFT', b.swift], ['Bank', b.bank], ['Branch Code / Branch Name', b.branch]].filter(x => x[1]);
-    return `<div class="tdoc" id="invc"><div class="tdh"><div class="tdco"><b>${e(legal)}</b><span>${e(S.address || 'Abu Dhabi, United Arab Emirates')}</span><span>Tel: ${e(S.phone || '')}</span>${S.trn ? '<span>TRN: ' + e(S.trn) + '</span>' : ''}</div><img src="img/logo-gold.png" alt="The Touch"></div>
+    return `<div class="tdoc" id="invc"><div class="tdh"><div class="tdco"><b>${e(legal)}</b><span>${e(S.address || 'Abu Dhabi, United Arab Emirates')}</span><span>Tel: ${e(S.phone || '')}</span>${S.email ? '<span>' + e(S.email) + '</span>' : ''}${S.trn ? '<span>TRN: ' + e(S.trn) + '</span>' : ''}</div><img src="img/logo-gold.png" alt="The Touch"></div>
 <h2>${title}</h2>${paid ? '<div class="tdstamp">PAID</div>' : ''}
 <div class="tdm"><div><p><b>To:</b> ${e(c.contact || c.name || (d.customer || {}).name || '')}</p>${c.contact && c.name ? '<p>' + e(c.name) + '</p>' : ''}${c.address ? '<p class="tds">' + e(c.address) + '</p>' : ''}${c.trn ? '<p class="tds">TRN: ' + e(c.trn) + '</p>' : ''}${isQ && d.subject ? '<p class="tds"><b>Subject:</b> ' + e(d.subject) + '</p>' : ''}</div>
  <div>${meta.map(([k, v]) => '<p><b>' + k + ':</b> ' + e(v) + '</p>').join('')}</div></div>

@@ -26,6 +26,21 @@ HEADED = '--headed' in sys.argv
 HERE = pathlib.Path(__file__).parent
 
 results, errors = [], []
+# The shop itself takes card payment only. This test places a website order without a card payment, so in live mode it
+# switches the other options on in the TEST database for its run and puts the setting back at the end.
+PAY0, TOK0 = None, None
+def _api(method, path, body=None):
+    import urllib.request
+    req = urllib.request.Request(BASE.rstrip('/') + path, method=method, data=json.dumps(body).encode() if body is not None else None)
+    req.add_header('Content-Type', 'application/json')
+    if TOK0: req.add_header('Authorization', 'Bearer ' + TOK0)
+    with urllib.request.urlopen(req, timeout=40) as r: return json.loads(r.read().decode() or '{}')
+if LIVE:
+    try:
+        TOK0 = _api('POST', '/api/login', {'email': 'owner@thetouch.ae', 'pass': 'secret123'}).get('token')
+        PAY0 = _api('GET', '/api/db/settings/main').get('onlinePayments')
+        _api('PATCH', '/api/db/settings/main', {'onlinePayments': ['cod', 'card_on_delivery', 'link']})
+    except Exception as e: print('could not prepare the payment options:', e)
 
 def check(name, ok, detail=''):
     results.append((name, bool(ok)))
@@ -69,7 +84,7 @@ with sync_playwright() as p:
     w.goto(BASE + 'index.html'); w.wait_for_timeout(1000)
     check('home renders', w.locator('.hero').count() == 1)
     w.goto(BASE + 'index.html#/p/kunafah'); w.wait_for_timeout(700)
-    w.click('.opt[data-g="500"]'); w.click('#add'); w.wait_for_timeout(400)
+    w.click('#add'); w.wait_for_timeout(400)   # by weight: the page starts at 1 kg
     check('added to bag', w.evaluate("Cart.count()") >= 1)
     w.goto(BASE + 'index.html#/checkout'); w.wait_for_timeout(600)
     if LIVE: w.evaluate("localStorage.removeItem('tt_tok')")  # act as an anonymous customer
@@ -88,7 +103,7 @@ with sync_playwright() as p:
     check('web order visible in admin', a.evaluate("ORDERS.some(o=>o.channel==='web')"))
     stock0 = a.evaluate("prod('kunafah').stock")
     a.evaluate("setStatus(ORDERS.find(o=>o.channel==='web'&&o.status==='new'),'confirmed')"); a.wait_for_timeout(800)
-    check('confirming web order deducts stock', abs(a.evaluate("prod('kunafah').stock") - (stock0 - 0.5)) < 1e-6)
+    check('confirming web order deducts stock', abs(a.evaluate("prod('kunafah').stock") - (stock0 - 1)) < 1e-6)
 
     # 3. POS sale: two weighed items (all products AED 185/kg), cash with change
     a.click('#rail button[data-v=pos]'); a.wait_for_timeout(500)
@@ -118,6 +133,9 @@ with sync_playwright() as p:
     b.close()
 
 check('no JS errors', not errors, '; '.join(errors[:3]))
+if LIVE and TOK0:
+    try: _api('PATCH', '/api/db/settings/main', {'onlinePayments': PAY0 or ['cod', 'card_on_delivery', 'link']})
+    except Exception as e: print('could not restore the payment options:', e)
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed" + (f" — FAILED: {', '.join(failed)}" if failed else ''))
 sys.exit(1 if failed else 0)

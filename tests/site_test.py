@@ -17,7 +17,8 @@ def api(method, path, body=None, token=None):
         except Exception: return e.code, {}
 own = api('POST', '/api/login', {'email': 'owner@thetouch.ae', 'pass': 'secret123'})[1]['token']
 T = str(int(time.time()))[-5:]; NAME = 'Graduation ' + T
-s0 = api('GET', '/api/db/settings/main', token=own)[1]; occ0 = s0.get('occasions')
+s0 = api('GET', '/api/db/settings/main', token=own)[1]; occ0 = s0.get('occasions'); pay0 = s0.get('onlinePayments')
+api('PATCH', '/api/db/settings/main', {'onlinePayments': ['cod', 'card_on_delivery', 'link']}, own)   # this test places an order without a card payment; the shop itself is card only
 prods = [p for p in api('GET', '/api/db/products', token=own)[1]['rows'] if p.get('active') is not False and p.get('web') is not False]
 keep = {p['id']: p.get('occasions') for p in prods}
 
@@ -103,4 +104,5 @@ for pid, o in keep.items():
     if cur.get('occasions') != o: api('PATCH', '/api/db/products/' + pid, {'occasions': o or []}, own)
 for e in api('GET', '/api/db/enquiries', token=own)[1].get('rows', []):
     if str(e.get('name', '')).startswith('Layla Test '): api('DELETE', '/api/db/enquiries/' + e['id'], token=own)
+api('PATCH', '/api/db/settings/main', {'onlinePayments': pay0 or ['cod', 'card_on_delivery', 'link']}, own)
 print('ALL PASS' if ok else 'SOME FAILED')

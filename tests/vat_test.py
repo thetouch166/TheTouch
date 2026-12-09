@@ -18,7 +18,8 @@ def api(method, path, body=None, token=None):
         try: return e.code, json.loads(e.read().decode() or '{}')
         except Exception: return e.code, {}
 tok = api('POST', '/api/login', {'email': 'owner@thetouch.ae', 'pass': 'secret123'})[1]['token']
-S0 = api('GET', '/api/db/settings/main', token=tok)[1]; trn0, rate0 = S0.get('trn', ''), S0.get('vatRate', 5)
+S0 = api('GET', '/api/db/settings/main', token=tok)[1]; trn0, rate0 = S0.get('trn', ''), S0.get('vatRate', 5); pay0 = S0.get('onlinePayments')
+api('PATCH', '/api/db/settings/main', {'onlinePayments': ['cod', 'card_on_delivery', 'link']}, tok)   # this test places an order without a card payment; the shop itself is card only
 made, stock = [], {}
 with sync_playwright() as pw:
     b = pw.chromium.launch(); errs = []
@@ -32,7 +33,7 @@ with sync_playwright() as pw:
         check(f'{tag}: footer says "{foot}"', ('VAT' in foot) == on and 'AED' in foot)
         m.goto(B + '/p/kunafah'); m.wait_for_selector('#add'); m.wait_for_timeout(500)
         pv = m.inner_text('.pdp .vat'); price0 = m.inner_text('#pp')
-        check(f'{tag}: product page "{pv}" · price {price0}', ('VAT' in pv) == on and 'per kg' in pv)
+        check(f'{tag}: product page "{pv}" · price {price0}', ('VAT' in pv) == on and 'per kg' in price0)
         m.click('#add'); m.wait_for_timeout(600)
         cart = m.inner_text('#cart') if m.locator('#cart').count() else ''
         check(f'{tag}: bag note', ('VAT' in cart) == on, cart[-80:].replace('\n', ' '))
@@ -82,5 +83,5 @@ with sync_playwright() as pw:
     b.close()
 for oid in made: api('DELETE', '/api/db/orders/' + oid, token=tok)
 for pid, s in stock.items(): api('PATCH', '/api/db/products/' + pid, {'stock': s}, tok)
-api('PATCH', '/api/db/settings/main', {'trn': trn0, 'vatRate': rate0}, tok)
+api('PATCH', '/api/db/settings/main', {'trn': trn0, 'vatRate': rate0, 'onlinePayments': pay0 or ['cod', 'card_on_delivery', 'link']}, tok)
 print('ALL PASS' if ok else 'SOME FAILED')

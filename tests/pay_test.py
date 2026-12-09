@@ -18,6 +18,7 @@ def api(method, path, body=None, token=None, base=B):
         except Exception: return e.code, {}
 tok = api('POST', '/api/login', {'email': 'owner@thetouch.ae', 'pass': 'secret123'})[1]['token']
 order = lambda oid: api('GET', '/api/db/orders/' + oid, token=tok)[1]
+in_admin = lambda oid: api('GET', '/api/db/orders/' + oid, token=tok)[0] == 200 or any(o.get('id') == oid for o in api('GET', '/api/db/orders', token=tok)[1].get('rows', []))   # what the boutique can see
 st, settings = api('GET', '/api/db/settings/main', token=tok); before = settings.get('onlinePayments')
 api('PATCH', '/api/db/settings/main', {'onlinePayments': ['card_online', 'cod', 'card_on_delivery', 'link']}, tok)
 
@@ -56,26 +57,44 @@ with sync_playwright() as pw:
     check('cancelled payment returns to the order page', 'pay=cancelled' in pg2.url and 'not completed' in pg2.inner_text('#payBox') and pg2.locator('#payNow').count() == 1, pg2.inner_text('#payBox').replace('\n', ' '))
     pg2.screenshot(path=out + '/pay-cancelled.png')
     last2 = pg2.evaluate("JSON.parse(sessionStorage.tt_last)")
-    check('order is saved and unpaid', order(last2['id'])['payment'].get('paid') is False)
+    check('unpaid card order is NOT in the admin (nothing reaches the boutique before the money)', not in_admin(last2['id']))
+    own = api('GET', f"/api/order/{last2['no']}?k={last2['key']}")
+    check('the customer still finds it on their own page and can pay', own[0] == 200 and own[1].get('canPay') is True and own[1]['payment'].get('paid') is False, str(own)[:200])
+    check('the bag is kept until the payment is received', pg2.evaluate("JSON.parse(localStorage.tt_cart||'[]').length") == 1)
+    since = int(time.time() * 1000) - 600000
+    check('it is not in the admin sync either', not any(r.get('id') == last2['id'] for r in api('GET', f'/api/sync?since={since}&cols=orders', token=tok)[1].get('rows', [])))
     s1 = [s for s in json.loads(urllib.request.urlopen(MOCK + '/_sessions').read()) if s['client_reference_id'] == last2['id']][0]
     bad = api('POST', f"/_hook/{s1['id']}?to={B}&secret=x&bad=1", {}, base=MOCK)[1]
-    check('webhook with a wrong signature is refused', bad.get('status') == 400 and order(last2['id'])['payment'].get('paid') is False, str(bad))
+    check('webhook with a wrong signature is refused', bad.get('status') == 400 and not in_admin(last2['id']), str(bad))
     good = api('POST', f"/_hook/{s1['id']}?to={B}&secret=whsec_mock_local", {}, base=MOCK)[1]
-    check('signed webhook marks the order paid', good.get('status') == 200 and order(last2['id'])['payment'].get('paid') is True, str(good))
+    check('signed webhook: the order arrives in the admin, paid', good.get('status') == 200 and in_admin(last2['id']) and order(last2['id'])['payment'].get('paid') is True and order(last2['id'])['status'] == 'new', str(good))
+    again = api('POST', f"/_hook/{s1['id']}?to={B}&secret=whsec_mock_local", {}, base=MOCK)[1]
+    check('the same webhook again changes nothing', again.get('status') == 200 and len([o for o in api('GET', '/api/db/orders', token=tok)[1]['rows'] if o.get('id') == last2['id']]) == 1)
     pg2.unroute('**/pay/cs_*'); pg2.click('#payNow'); pg2.wait_for_timeout(2000)
     check('"Pay by card now" on an already-paid order shows it as paid (no second charge)', 'Payment received' in pg2.inner_text('#payBox'), pg2.inner_text('#payBox'))
 
     # C. the amount cannot be changed from the browser
     tid = 'o_tamper' + str(int(time.time()))   # a fresh id each run (a deleted order keeps its id)
     tam = dict(last2); tam.update({'id': tid, 'no': 'W-TAMPER1', 'total': 1.0, 'subtotal': 1.0, 'delivery': 0, 'payment': {'method': 'card_online', 'paid': False}})
-    check('tampered order can be saved (as today) …', api('PUT', '/api/db/orders/' + tid, tam)[0] == 200)
+    check('tampered order can be saved (it only waits, unseen) …', api('PUT', '/api/db/orders/' + tid, tam)[0] == 200 and not in_admin(tid))
     check('… but cannot be paid for 1 dirham', api('POST', '/api/pay/checkout', {'id': tid})[0] == 409)
     check('cash-on-delivery order cannot open a card payment', api('POST', '/api/pay/checkout', {'id': 'o_none'})[0] == 404)
     check('public cannot mark an order paid by writing it', api('PATCH', '/api/db/orders/' + last2['id'], {'payment': {'paid': True}})[0] == 401)
 
+    # C2. only what the boutique switched on: with "Card online" alone, an order without payment is refused
+    api('PATCH', '/api/db/settings/main', {'onlinePayments': ['card_online']}, tok)
+    cid = 'o_cod' + str(int(time.time())); cod = dict(last2); cod.update({'id': cid, 'no': 'W-COD' + str(int(time.time()))[-5:], 'key': None, 'payment': {'method': 'cod', 'paid': False}})
+    check('card only: a cash-on-delivery order is refused', api('PUT', '/api/db/orders/' + cid, cod)[0] == 403 and not in_admin(cid))
+    sid2 = 'o_staff' + str(int(time.time())); so = dict(last2); so.update({'id': sid2, 'no': 'W-STF' + str(int(time.time()))[-5:], 'created': int(time.time() * 1000), 'payment': {'method': 'card_online', 'paid': False}})
+    r = api('PUT', '/api/db/orders/' + sid2, so, tok)
+    check('a card order from a browser signed in to the admin waits too', r[0] == 200 and r[1].get('held') is True and not in_admin(sid2), str(r))
+    api('PATCH', '/api/db/settings/main', {'onlinePayments': ['card_online', 'cod', 'card_on_delivery', 'link']}, tok)
+
     # D. admin sees it
     a = ctx.new_page(); a.on('pageerror', lambda e: errs.append(str(e)))
     a.goto(B + '/admin.html'); a.wait_for_timeout(1500); a.fill('#lemail', 'owner@thetouch.ae'); a.fill('#lpass', 'secret123'); a.click('#emailUI button'); a.wait_for_timeout(3500)
+    try: a.wait_for_function("typeof ORDERS!=='undefined'&&ORDERS.some(x=>x.id==='%s')" % last['id'], timeout=20000)   # the order list can take longer than a few seconds once it is long
+    except Exception: pass
     info = a.evaluate("(()=>{const o=ORDERS.find(x=>x.id==='%s');return o?{paid:o.payment.paid,label:payName(o),other:o.payment.other,tampered:!!o.tampered}:null})()" % last['id'])
     check('admin shows the order as paid by "Card online"', info and info['paid'] is True and info['label'] == 'Card online' and not info['tampered'], json.dumps(info))
     a.evaluate("document.querySelectorAll('.modal [data-close]').forEach(b=>b.click())"); a.evaluate("go('settings')"); a.wait_for_timeout(900)
